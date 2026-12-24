@@ -1,11 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,7 +36,6 @@ import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Today
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -62,13 +56,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
@@ -118,15 +108,8 @@ fun ReadingsScreen(
     var fullscreenEntry by remember { mutableStateOf<ReadingEntry?>(null) }
     var jumpMenuOpen by remember { mutableStateOf(false) }
     var monthMenuOpen by remember { mutableStateOf(false) }
-    var headerVisible by remember { mutableStateOf(true) }
     val selectedMonthLabel = remember(selectedMonth) {
         StaticChurchData.months.firstOrNull { it.first == selectedMonth }?.second ?: "All 2027"
-    }
-
-    val isAtTop by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 16
-        }
     }
 
     // Re-sync expandedIds when filters change so single cards & Expand/Collapse All ALWAYS respond properly
@@ -143,23 +126,6 @@ fun ReadingsScreen(
         derivedStateOf { readings.isNotEmpty() && readings.all { it.id in expandedIds } }
     }
 
-    LaunchedEffect(isAtTop) {
-        if (isAtTop) headerVisible = true
-    }
-
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < -14f && !isAtTop) {
-                    headerVisible = false
-                } else if (available.y > 14f) {
-                    headerVisible = true
-                }
-                return Offset.Zero
-            }
-        }
-    }
-
     val primaryColor = MaterialTheme.colorScheme.primary
     val royongs = remember(primaryColor) {
         listOf(
@@ -170,23 +136,12 @@ fun ReadingsScreen(
         )
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .nestedScroll(nestedScrollConnection)
-    ) {
-        // Collapsible Compact Header + Filter Strip
-        AnimatedVisibility(
-            visible = headerVisible,
-            enter = expandVertically(animationSpec = tween(200)) + fadeIn(animationSpec = tween(160)),
-            exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(animationSpec = tween(140))
+    Column(modifier = modifier.fillMaxSize()) {
+        // Fixed (Pinned) Compact Top Header + Filter Strip
+        Surface(
+            color = MaterialTheme.colorScheme.primary,
+            shadowElevation = 2.dp
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                // Compact Top Header
-                Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    shadowElevation = 2.dp
-                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -474,13 +429,10 @@ fun ReadingsScreen(
                         )
                     }
                 }
-            }
-        }
 
-        // Ultra-compact sticky status & expand bar
+        // Ultra-compact fixed status & expand bar
         Surface(
             color = MaterialTheme.colorScheme.background,
-            tonalElevation = if (!headerVisible) 2.dp else 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -499,35 +451,6 @@ fun ReadingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (!headerVisible) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier
-                                .height(26.dp)
-                                .clickable { headerVisible = true }
-                                .testTag("show_readings_header_button")
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = "Show search and filters",
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = "Search / Filters",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-                    }
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,

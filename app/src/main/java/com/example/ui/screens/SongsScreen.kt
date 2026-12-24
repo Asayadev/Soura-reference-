@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,18 +36,13 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TextDecrease
 import androidx.compose.material.icons.rounded.TextIncrease
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -106,99 +103,167 @@ fun SongsScreen(
     val favCount = remember(allSongs) { allSongs.count { it.isFavorite } }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Header + Search
+        // Compact Fixed Header + 38dp Search
         Surface(
             color = MaterialTheme.colorScheme.primary,
-            shadowElevation = 3.dp
+            shadowElevation = 2.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Text(
                             text = "Saura Kaninkinan",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${allSongs.size} songs offline ready",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                            text = "• ${allSongs.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f),
+                            maxLines = 1
                         )
                     }
-                    IconButton(
-                        onClick = onOpenFirebaseSync,
-                        modifier = Modifier.testTag("songs_sync_button")
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CloudSync,
-                            contentDescription = "Sync songs from Firebase",
-                            tint = MaterialTheme.colorScheme.tertiary
-                        )
-                    }
-                    IconButton(
-                        onClick = { viewModel.adjustSongFont(-1.5f) },
-                        modifier = Modifier.testTag("song_font_decrease")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.TextDecrease,
-                            contentDescription = "Decrease lyrics font size",
-                            tint = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
-                    IconButton(
-                        onClick = { viewModel.adjustSongFont(1.5f) },
-                        modifier = Modifier.testTag("song_font_increase")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.TextIncrease,
-                            contentDescription = "Increase lyrics font size",
-                            tint = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = viewModel::setSongSearchQuery,
-                    placeholder = {
-                        Text(
-                            text = "Search song no, title, or lyrics…",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(Icons.Rounded.Search, contentDescription = null)
-                    },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(
-                                onClick = { viewModel.setSongSearchQuery("") },
-                                modifier = Modifier.testTag("clear_song_search")
-                            ) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clickable(onClick = onOpenFirebaseSync)
+                                .testTag("songs_sync_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CloudSync,
+                                    contentDescription = "Sync songs from Firebase",
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(17.dp)
+                                )
                             }
                         }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedBorderColor = MaterialTheme.colorScheme.tertiary,
-                        unfocusedBorderColor = Color.Transparent
-                    ),
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clickable { viewModel.adjustSongFont(-1.5f) }
+                                .testTag("song_font_decrease")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.TextDecrease,
+                                    contentDescription = "Decrease lyrics font size",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clickable { viewModel.adjustSongFont(1.5f) }
+                                .testTag("song_font_increase")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.TextIncrease,
+                                    contentDescription = "Increase lyrics font size",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Slim 38dp Search Bar
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("song_search_input")
-                )
+                        .height(38.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    text = "Search song no, title, or lyrics…",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            BasicTextField(
+                                value = query,
+                                onValueChange = viewModel::setSongSearchQuery,
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 13.5.sp
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("song_search_input")
+                            )
+                        }
+                        if (query.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clickable { viewModel.setSongSearchQuery("") }
+                                    .testTag("clear_song_search"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Clear search",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -206,10 +271,10 @@ fun SongsScreen(
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
-        // Category Filter Chips
+        // Compact Category Filter Chips
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             val cats = listOf(
                 "all" to "All (${allSongs.size})",
@@ -221,90 +286,107 @@ fun SongsScreen(
             )
             items(cats) { (key, label) ->
                 val selected = selectedCategory == key
-                FilterChip(
-                    selected = selected,
-                    onClick = { viewModel.setSongCategory(key) },
-                    label = { Text(label, maxLines = 1) },
-                    leadingIcon = if (key == "fav") {
-                        {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        1.dp,
+                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                    ),
+                    modifier = Modifier
+                        .height(28.dp)
+                        .clickable { viewModel.setSongCategory(key) }
+                        .testTag("song_cat_$key")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp)
+                    ) {
+                        if (key == "fav") {
                             Icon(
                                 imageVector = Icons.Rounded.Favorite,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(13.dp),
                                 tint = if (selected) MaterialTheme.colorScheme.onPrimary else FavoriteRose
                             )
                         }
-                    } else null,
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier.testTag("song_cat_$key")
-                )
-            }
-        }
-
-        // A–Z First-Letter Filter Strip
-        val letters = remember { listOf("all") + ('A'..'Z').map { it.toString() } }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                .padding(vertical = 4.dp)
-                .testTag("song_alpha_bar")
-        ) {
-            items(letters) { ch ->
-                val isSelected = selectedAlpha == ch
-                val count = if (ch == "all") categorySongs.size else (letterCounts[ch] ?: 0)
-                val enabled = ch == "all" || count > 0
-                Box(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clickable(enabled = enabled) { viewModel.setSongAlpha(ch) }
-                        .testTag("alpha_chip_$ch"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = when {
-                            isSelected -> MaterialTheme.colorScheme.secondary
-                            enabled -> MaterialTheme.colorScheme.surface
-                            else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
-                        )
-                    ) {
                         Text(
-                            text = if (ch == "all") "All" else ch,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = when {
-                                isSelected -> MaterialTheme.colorScheme.onSecondary
-                                enabled -> MaterialTheme.colorScheme.onSurface
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                            },
-                            modifier = Modifier.padding(horizontal = if (ch == "all") 10.dp else 9.dp, vertical = 6.dp)
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
                         )
                     }
                 }
             }
         }
 
-        // Result Status Row
+        // Compact A–Z First-Letter Filter Strip
+        val letters = remember { listOf("all") + ('A'..'Z').map { it.toString() } }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                .testTag("song_alpha_bar")
+        ) {
+            items(letters) { ch ->
+                val isSelected = selectedAlpha == ch
+                val count = if (ch == "all") categorySongs.size else (letterCounts[ch] ?: 0)
+                val enabled = ch == "all" || count > 0
+                Surface(
+                    shape = RoundedCornerShape(7.dp),
+                    color = when {
+                        isSelected -> MaterialTheme.colorScheme.secondary
+                        enabled -> MaterialTheme.colorScheme.surface
+                        else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.35f)
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
+                    ),
+                    modifier = Modifier
+                        .height(27.dp)
+                        .clickable(enabled = enabled) { viewModel.setSongAlpha(ch) }
+                        .testTag("alpha_chip_$ch")
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = if (ch == "all") 9.dp else 8.dp)
+                    ) {
+                        Text(
+                            text = if (ch == "all") "All" else ch,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = when {
+                                isSelected -> MaterialTheme.colorScheme.onSecondary
+                                enabled -> MaterialTheme.colorScheme.onSurface
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                            },
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
+        // Compact Result Status Row
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 6.dp),
+                .padding(horizontal = 12.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val letterNote = if (selectedAlpha != "all" && query.toIntOrNull() == null) " • Letter \"$selectedAlpha\"" else ""
+            val letterNote = if (selectedAlpha != "all" && query.toIntOrNull() == null) " • \"$selectedAlpha\"" else ""
             Text(
                 text = "Showing ${filteredSongs.size} song(s)$letterNote",
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
@@ -328,8 +410,8 @@ fun SongsScreen(
         } else {
             val autoExpand = query.isNotBlank() && filteredSongs.size <= 6
             LazyColumn(
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 100.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 100.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(filteredSongs, key = { it.id }) { song ->
