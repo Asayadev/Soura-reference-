@@ -1,0 +1,6 @@
+{
+  "name": "Soura Reference",
+  "description": "Soura church songs, 2027 Danardi Ol readings, live church rooms via Firebase Realtime Database, Google Sheets sync, and offline Room support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
