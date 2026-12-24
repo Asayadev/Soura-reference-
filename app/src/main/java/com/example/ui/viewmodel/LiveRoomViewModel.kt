@@ -335,7 +335,12 @@ class LiveRoomViewModel(application: Application) : AndroidViewModel(application
             _roomBusy.value = true
             _statusText.value = "Creating room $code…"
             val loc = if (useGps) captureDeviceLocation() else null
-            val areaFinal = if (areaKey == "ALL") "other" else areaKey
+            val trimmedArea = areaKey.trim()
+            val areaFinal = if (trimmedArea.isBlank() || trimmedArea.equals("ALL", ignoreCase = true)) {
+                "nuagada"
+            } else {
+                trimmedArea
+            }
             val result = firebase.createRoom(code, session, areaFinal, loc?.first, loc?.second)
             result.onSuccess {
                 _statusText.value = "Hosting Room: $code ($areaFinal)"

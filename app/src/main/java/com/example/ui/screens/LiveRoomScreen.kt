@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.BroadcastOnPersonal
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -54,17 +56,20 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,8 +80,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -99,10 +107,10 @@ import com.example.ui.theme.LiveEmeraldBg
 import com.example.ui.theme.LiveEmeraldBgDark
 import com.example.ui.theme.LoraDisplay
 import com.example.ui.theme.NotoSansOriya
-import androidx.compose.ui.graphics.luminance
 import com.example.ui.viewmodel.LiveRoomViewModel
 import com.example.ui.viewmodel.MainViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiveRoomScreen(
     liveViewModel: LiveRoomViewModel,
@@ -140,11 +148,11 @@ fun LiveRoomScreen(
     val bibleBooks by mainViewModel.bibleBooks.collectAsStateWithLifecycle()
 
     var roomCodeInput by rememberSaveable { mutableStateOf("") }
-    var createAreaKey by rememberSaveable { mutableStateOf("paralakhemundi") }
+    var createAreaInput by rememberSaveable { mutableStateOf("Nuagada") }
     var useGpsForCreate by rememberSaveable { mutableStateOf(false) }
     var manualVerseInput by rememberSaveable { mutableStateOf("") }
     var roomsFeedExpanded by rememberSaveable { mutableStateOf(true) }
-    var membersExpanded by rememberSaveable { mutableStateOf(false) }
+    var showMembersSheet by remember { mutableStateOf(false) }
     var showBiblePicker by remember { mutableStateOf(false) }
     var showReadingPickerMenu by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -199,55 +207,54 @@ fun LiveRoomScreen(
     val areaLabel = remember(selectedArea) {
         StaticChurchData.roomAreas.firstOrNull { it.first == selectedArea }?.second ?: "All Areas"
     }
-    val createAreaLabel = remember(createAreaKey) {
-        StaticChurchData.roomAreas.firstOrNull { it.first == createAreaKey }?.second ?: "Paralakhemundi"
+    val displayActiveRoomArea = remember(activeRoomArea) {
+        formatRoomArea(activeRoomArea)
+    }
+    val localLocationOptions = remember {
+        StaticChurchData.roomAreas.filter { it.first != "ALL" }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Header Bar
+        // Compact Header Bar
         Surface(
             color = MaterialTheme.colorScheme.primary,
-            shadowElevation = 3.dp
+            shadowElevation = 2.dp
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Live Church Room",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    if (activeRoomCode == null) {
                         Text(
-                            text = "Live Church Room",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                        Text(
-                            text = if (activeRoomCode != null) {
-                                "Room $activeRoomCode • ${if (isHost) "HOST" else "MEMBER"} • ${stageVerses.size} verse(s)"
-                            } else {
-                                statusText
-                            },
-                            style = MaterialTheme.typography.labelMedium,
+                            text = statusText,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    if (session != null) {
-                        IconButton(
-                            onClick = liveViewModel::logout,
-                            modifier = Modifier.testTag("live_logout_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.Logout,
-                                contentDescription = "Logout",
-                                tint = MaterialTheme.colorScheme.tertiary
-                            )
-                        }
+                }
+                if (session != null) {
+                    IconButton(
+                        onClick = liveViewModel::logout,
+                        modifier = Modifier.testTag("live_logout_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Logout,
+                            contentDescription = "Logout",
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             }
@@ -258,8 +265,8 @@ fun LiveRoomScreen(
         }
 
         LazyColumn(
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 100.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 100.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize()
         ) {
             // 1) Auth Gate if not logged in
@@ -281,12 +288,12 @@ fun LiveRoomScreen(
                         onRegisterHost = liveViewModel::registerHost
                     )
                 }
-            } else {
+            } else if (activeRoomCode == null) {
                 val user = session!!
-                // Signed-in status card
+                // Compact signed-in profile strip (shown only before joining a room)
                 item(key = "user_strip") {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
@@ -294,7 +301,7 @@ fun LiveRoomScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -305,7 +312,7 @@ fun LiveRoomScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(34.dp)
+                                        .size(30.dp)
                                         .clip(CircleShape)
                                         .background(
                                             if (user.isGuest) MaterialTheme.colorScheme.secondaryContainer
@@ -315,7 +322,7 @@ fun LiveRoomScreen(
                                 ) {
                                     Text(
                                         text = user.displayName.take(1).uppercase(),
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MaterialTheme.typography.labelLarge,
                                         color = if (user.isGuest) MaterialTheme.colorScheme.onSecondaryContainer
                                         else MaterialTheme.colorScheme.onPrimaryContainer
                                     )
@@ -344,110 +351,107 @@ fun LiveRoomScreen(
                 }
             }
 
-            // 2) Active Room Stage (if joined)
+            // 2) Active Room Stage (Combined compact header + compact controls + verses focus)
             if (activeRoomCode != null) {
                 val roomCode = activeRoomCode!!
+                val currentUser = session
                 item(key = "active_room_controls") {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.5.dp, LiveEmerald),
+                        border = BorderStroke(1.25.dp, LiveEmerald),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 10.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(12.dp)
+                                            .size(8.dp)
                                             .clip(CircleShape)
                                             .background(LiveEmerald)
                                     )
-                                    Column {
-                                        Text(
-                                            text = "Room: $roomCode",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = "${activeRoomArea.replaceFirstChar { it.uppercase() }} • ${members.size} joined",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                    Text(
+                                        text = roomCode,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                                Row {
-                                    IconButton(
-                                        onClick = {
-                                            shareTextViaWhatsApp(
-                                                context,
-                                                "Join Soura Reference Live Room!\nRoom Code: $roomCode\nLocation: ${activeRoomArea.replaceFirstChar { it.uppercase() }}"
-                                            )
-                                        },
-                                        modifier = Modifier.testTag("share_room_code_button")
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.Share,
-                                            contentDescription = "Share room code",
-                                            tint = MaterialTheme.colorScheme.secondary
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { liveViewModel.toggleAlertEnabled() },
-                                        modifier = Modifier.testTag("toggle_stage_alert_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = if (alertEnabled) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff,
-                                            contentDescription = if (alertEnabled) "Mute verse alert" else "Enable verse alert",
-                                            tint = if (alertEnabled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                val profileAndRole = if (currentUser != null) {
+                                    "${currentUser.displayName} (${if (isHost) "HOST" else "GUEST"})"
+                                } else {
+                                    if (isHost) "HOST" else "MEMBER"
                                 }
+                                Text(
+                                    text = "$profileAndRole • $displayActiveRoomArea",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = liveViewModel::leaveRoom,
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                        .testTag("leave_room_button")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = {
+                                        shareTextViaWhatsApp(
+                                            context,
+                                            "Join Soura Reference Live Room!\nRoom Code: $roomCode\nLocation: $displayActiveRoomArea"
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("share_room_code_button")
                                 ) {
-                                    Icon(Icons.Rounded.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Leave")
+                                    Icon(
+                                        Icons.Outlined.Share,
+                                        contentDescription = "Share room code",
+                                        tint = MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { liveViewModel.toggleAlertEnabled() },
+                                    modifier = Modifier.testTag("toggle_stage_alert_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (alertEnabled) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff,
+                                        contentDescription = if (alertEnabled) "Mute verse alert" else "Enable verse alert",
+                                        tint = if (alertEnabled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = liveViewModel::leaveRoom,
+                                    modifier = Modifier.testTag("leave_room_button")
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.ExitToApp,
+                                        contentDescription = "Leave room",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                                 if (isHost) {
-                                    Button(
+                                    IconButton(
                                         onClick = { showDeleteConfirm = true },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.error,
-                                            contentColor = MaterialTheme.colorScheme.onError
-                                        ),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp)
-                                            .testTag("remove_room_button")
+                                        modifier = Modifier.testTag("remove_room_button")
                                     ) {
-                                        Icon(Icons.Rounded.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Remove Room")
+                                        Icon(
+                                            Icons.Rounded.DeleteForever,
+                                            contentDescription = "Remove room",
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(19.dp)
+                                        )
                                     }
                                 }
                             }
@@ -455,39 +459,76 @@ fun LiveRoomScreen(
                     }
                 }
 
-                // Host Speaker Controls
+                // Compact Host Speaker Controls
                 if (isHost) {
                     item(key = "speaker_controls") {
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surface,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(
-                                    text = "Speaker / Pastor Controls",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                OutlinedTextField(
-                                    value = manualVerseInput,
-                                    onValueChange = { manualVerseInput = it },
-                                    label = { Text("Verse, Song No., ya announcement likhein") },
-                                    placeholder = { Text("e.g. Johan 3:16 ya Song 45") },
-                                    minLines = 2,
-                                    maxLines = 4,
-                                    shape = RoundedCornerShape(12.dp),
+                                // Single compact line text input
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.8f)),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .testTag("manual_verse_input")
-                                )
+                                        .height(40.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(start = 10.dp, end = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            if (manualVerseInput.isEmpty()) {
+                                                Text(
+                                                    text = "Verse, Song No., ya announcement…",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            BasicTextField(
+                                                value = manualVerseInput,
+                                                onValueChange = { manualVerseInput = it },
+                                                singleLine = true,
+                                                textStyle = TextStyle(
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    fontSize = 13.5.sp
+                                                ),
+                                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("manual_verse_input")
+                                            )
+                                        }
+                                        if (manualVerseInput.isNotEmpty()) {
+                                            IconButton(onClick = { manualVerseInput = "" }) {
+                                                Icon(
+                                                    Icons.Rounded.Close,
+                                                    contentDescription = "Clear verse input",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Tight Action Row: Push to Live + Bible
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Button(
                                         onClick = {
@@ -500,47 +541,63 @@ fun LiveRoomScreen(
                                             containerColor = MaterialTheme.colorScheme.secondary,
                                             contentColor = MaterialTheme.colorScheme.onSecondary
                                         ),
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(9.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(48.dp)
+                                            .height(38.dp)
                                             .testTag("push_verse_button")
                                     ) {
-                                        Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Push to Live")
+                                        Icon(Icons.Rounded.Send, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(
+                                            text = "Push to Live",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            maxLines = 1
+                                        )
                                     }
                                     OutlinedButton(
                                         onClick = { showBiblePicker = true },
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(9.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                         modifier = Modifier
-                                            .height(48.dp)
+                                            .height(38.dp)
                                             .testTag("open_bible_picker_button")
                                     ) {
-                                        Icon(Icons.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(15.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("Bible")
+                                        Text(
+                                            text = "Bible",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            maxLines = 1
+                                        )
                                     }
                                 }
 
-                                // Quick Reading Picker
+                                // Compact Quick Sunday / Special Reading Picker
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                     OutlinedButton(
                                         onClick = { showReadingPickerMenu = true },
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(9.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(48.dp)
+                                            .height(34.dp)
                                             .testTag("reading_picker_button")
                                     ) {
-                                        Text("Push Sunday / Special Reading")
-                                        Spacer(Modifier.width(4.dp))
-                                        Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                                        Text(
+                                            text = "Push Sunday / Special Reading",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(Modifier.width(2.dp))
+                                        Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
                                     }
                                     DropdownMenu(
                                         expanded = showReadingPickerMenu,
                                         onDismissRequest = { showReadingPickerMenu = false },
-                                        modifier = Modifier.fillMaxWidth(0.85f)
+                                        modifier = Modifier.fillMaxWidth(0.88f)
                                     ) {
                                         allReadings.take(30).forEach { entry ->
                                             DropdownMenuItem(
@@ -568,44 +625,89 @@ fun LiveRoomScreen(
                     }
                 }
 
-                // Active Stage Verses Header (Latest on TOP!)
+                // Active Stage Verses Header with Joined Members chip/badge (Latest on TOP!)
                 item(key = "stage_header") {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Text(
-                                text = "Active Room Verses (${stageVerses.size})",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onBackground
+                                text = "Verses (${stageVerses.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1
                             )
-                            Text(
-                                text = "Latest verse sabse upar dikhta hai",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { showMembersSheet = true }
+                                    .testTag("joined_members_chip")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Groups,
+                                        contentDescription = "Joined Members: ${members.size}",
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "${members.size}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
                                 onClick = { liveViewModel.adjustStageFont(-1.5f) },
                                 modifier = Modifier.testTag("stage_font_decrease")
                             ) {
-                                Icon(Icons.Rounded.TextDecrease, contentDescription = "Decrease stage font")
+                                Icon(
+                                    Icons.Rounded.TextDecrease,
+                                    contentDescription = "Decrease stage font",
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                             IconButton(
                                 onClick = { liveViewModel.adjustStageFont(1.5f) },
                                 modifier = Modifier.testTag("stage_font_increase")
                             ) {
-                                Icon(Icons.Rounded.TextIncrease, contentDescription = "Increase stage font")
+                                Icon(
+                                    Icons.Rounded.TextIncrease,
+                                    contentDescription = "Increase stage font",
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                             if (stageVerses.isNotEmpty()) {
                                 IconButton(
                                     onClick = { showFullscreenStage = true },
                                     modifier = Modifier.testTag("stage_fullscreen_button")
                                 ) {
-                                    Icon(Icons.Outlined.Fullscreen, contentDescription = "Fullscreen live verses")
+                                    Icon(
+                                        Icons.Outlined.Fullscreen,
+                                        contentDescription = "Fullscreen live verses",
+                                        modifier = Modifier.size(19.dp)
+                                    )
                                 }
                             }
                             if (isHost && stageVerses.isNotEmpty()) {
@@ -616,7 +718,8 @@ fun LiveRoomScreen(
                                     Icon(
                                         Icons.Rounded.DeleteOutline,
                                         contentDescription = "Clear all active verses",
-                                        tint = MaterialTheme.colorScheme.error
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
@@ -655,69 +758,10 @@ fun LiveRoomScreen(
                         )
                     }
                 }
-
-                // Joined Members Collapsible List
-                item(key = "members_card") {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { membersExpanded = !membersExpanded }
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Groups,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                    Text(
-                                        text = "Joined Members (${members.size})",
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                }
-                                Icon(
-                                    imageVector = if (membersExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                    contentDescription = if (membersExpanded) "Collapse members" else "Expand members"
-                                )
-                            }
-                            AnimatedVisibility(visible = membersExpanded) {
-                                Column(
-                                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                    if (members.isEmpty()) {
-                                        Text(
-                                            text = "No members listed yet.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    } else {
-                                        members.forEach { member ->
-                                            MemberRow(member)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
 
-            // 3) Create / Join Room Panel (when signed in)
-            if (session != null) {
+            // 3) Create / Join Room Panel (ONLY when NOT currently in a room)
+            if (session != null && activeRoomCode == null) {
                 item(key = "create_join_panel") {
                     val isHostAccount = !session!!.isGuest
                     Surface(
@@ -739,7 +783,7 @@ fun LiveRoomScreen(
                                 value = roomCodeInput,
                                 onValueChange = { roomCodeInput = it.uppercase().replace(Regex("[^A-Z0-9_-]"), "") },
                                 label = { Text("Room Code") },
-                                placeholder = { Text("e.g. BERHAMPUR27 or SERANGO") },
+                                placeholder = { Text("e.g. NUAGADA12 or BERHAMPUR27") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
@@ -754,28 +798,92 @@ fun LiveRoomScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(modifier = Modifier.weight(1f)) {
-                                        OutlinedButton(
-                                            onClick = { createAreaMenu = true },
+                                        Surface(
                                             shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(48.dp)
                                                 .testTag("create_room_area_selector")
                                         ) {
-                                            Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text(createAreaLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .padding(start = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.LocationOn,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                Box(modifier = Modifier.weight(1f)) {
+                                                    if (createAreaInput.isEmpty()) {
+                                                        Text(
+                                                            text = "Location (Nuagada)",
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                    BasicTextField(
+                                                        value = createAreaInput,
+                                                        onValueChange = { createAreaInput = it },
+                                                        singleLine = true,
+                                                        textStyle = TextStyle(
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            fontSize = 14.sp,
+                                                            fontWeight = FontWeight.Medium
+                                                        ),
+                                                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .testTag("create_room_area_input")
+                                                    )
+                                                }
+                                                IconButton(
+                                                    onClick = { createAreaMenu = true },
+                                                    modifier = Modifier.testTag("create_room_area_dropdown_button")
+                                                ) {
+                                                    Icon(
+                                                        Icons.Rounded.ArrowDropDown,
+                                                        contentDescription = "Choose location",
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
                                         }
                                         DropdownMenu(
                                             expanded = createAreaMenu,
                                             onDismissRequest = { createAreaMenu = false }
                                         ) {
-                                            StaticChurchData.roomAreas.filter { it.first != "ALL" }.forEach { (key, label) ->
+                                            localLocationOptions.forEach { (_, label) ->
+                                                val isSelected = createAreaInput.trim().equals(label, ignoreCase = true)
                                                 DropdownMenuItem(
-                                                    text = { Text(label) },
+                                                    text = {
+                                                        Text(
+                                                            text = label,
+                                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                            color = if (isSelected) MaterialTheme.colorScheme.primary
+                                                            else MaterialTheme.colorScheme.onSurface
+                                                        )
+                                                    },
+                                                    trailingIcon = if (isSelected) {
+                                                        {
+                                                            Icon(
+                                                                Icons.Rounded.Check,
+                                                                contentDescription = null,
+                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        }
+                                                    } else null,
                                                     onClick = {
-                                                        createAreaKey = key
+                                                        createAreaInput = label
                                                         createAreaMenu = false
                                                     }
                                                 )
@@ -815,12 +923,13 @@ fun LiveRoomScreen(
                                 if (isHostAccount) {
                                     Button(
                                         onClick = {
+                                            val chosenLocation = createAreaInput.trim().ifBlank { "Nuagada" }
                                             if (useGpsForCreate) {
                                                 requestGpsAndRun {
-                                                    liveViewModel.createRoom(roomCodeInput, createAreaKey, true)
+                                                    liveViewModel.createRoom(roomCodeInput, chosenLocation, true)
                                                 }
                                             } else {
-                                                liveViewModel.createRoom(roomCodeInput, createAreaKey, false)
+                                                liveViewModel.createRoom(roomCodeInput, chosenLocation, false)
                                             }
                                         },
                                         enabled = !roomBusy,
@@ -906,168 +1015,224 @@ fun LiveRoomScreen(
                 }
             }
 
-            // 4) Active Church Rooms Auto-Feed (Always discoverable)
-            item(key = "rooms_feed_card") {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { roomsFeedExpanded = !roomsFeedExpanded }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+            // 4) Active Church Rooms Auto-Feed (ONLY when NOT currently in a room)
+            if (activeRoomCode == null) {
+                item(key = "rooms_feed_card") {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { roomsFeedExpanded = !roomsFeedExpanded }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(if (activeRooms.isNotEmpty()) LiveEmerald else MaterialTheme.colorScheme.outline)
-                                )
-                                Text(
-                                    text = "Active Church Rooms (${activeRooms.size})",
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = liveViewModel::refreshActiveRoomsOnce,
-                                    modifier = Modifier.testTag("refresh_rooms_feed_button")
-                                ) {
-                                    Icon(Icons.Rounded.Refresh, contentDescription = "Refresh live rooms")
-                                }
-                                Icon(
-                                    imageVector = if (roomsFeedExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                    contentDescription = if (roomsFeedExpanded) "Collapse rooms feed" else "Expand rooms feed"
-                                )
-                            }
-                        }
-
-                        AnimatedVisibility(visible = roomsFeedExpanded) {
-                            Column(
-                                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                // Filter bar: Area + Radius + GPS
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Box(modifier = Modifier.weight(1.2f)) {
-                                        OutlinedButton(
-                                            onClick = { filterAreaMenu = true },
-                                            shape = RoundedCornerShape(10.dp),
-                                            contentPadding = PaddingValues(horizontal = 8.dp),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(48.dp)
-                                                .testTag("filter_area_dropdown")
-                                        ) {
-                                            Text(areaLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
-                                        }
-                                        DropdownMenu(
-                                            expanded = filterAreaMenu,
-                                            onDismissRequest = { filterAreaMenu = false }
-                                        ) {
-                                            StaticChurchData.roomAreas.forEach { (key, label) ->
-                                                DropdownMenuItem(
-                                                    text = { Text(label) },
-                                                    onClick = {
-                                                        liveViewModel.setSelectedArea(key)
-                                                        filterAreaMenu = false
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Box(modifier = Modifier.weight(0.85f)) {
-                                        OutlinedButton(
-                                            onClick = { radiusMenu = true },
-                                            shape = RoundedCornerShape(10.dp),
-                                            contentPadding = PaddingValues(horizontal = 8.dp),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(48.dp)
-                                        ) {
-                                            Text(if (maxRadiusKm >= 999) "Any km" else "${maxRadiusKm}km", maxLines = 1)
-                                            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
-                                        }
-                                        DropdownMenu(
-                                            expanded = radiusMenu,
-                                            onDismissRequest = { radiusMenu = false }
-                                        ) {
-                                            listOf(9999 to "Any km", 10 to "10 km", 25 to "25 km", 50 to "50 km", 150 to "150 km").forEach { (km, label) ->
-                                                DropdownMenuItem(
-                                                    text = { Text(label) },
-                                                    onClick = {
-                                                        liveViewModel.setMaxRadiusKm(km)
-                                                        radiusMenu = false
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    OutlinedButton(
-                                        onClick = { requestGpsAndRun() },
-                                        shape = RoundedCornerShape(10.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp),
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (userLocation != null) LiveEmerald else MaterialTheme.colorScheme.outline
-                                        ),
+                                    Box(
                                         modifier = Modifier
-                                            .height(48.dp)
-                                            .testTag("gps_filter_button")
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.MyLocation,
-                                            contentDescription = "Filter by GPS",
-                                            tint = if (userLocation != null) LiveEmerald else MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-
-                                if (activeRooms.isEmpty()) {
-                                    Text(
-                                        text = "Is area mein abhi koi live room active nahi hai.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(vertical = 12.dp)
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(if (activeRooms.isNotEmpty()) LiveEmerald else MaterialTheme.colorScheme.outline)
                                     )
-                                } else {
-                                    activeRooms.forEach { room ->
-                                        ActiveRoomFeedRow(
-                                            room = room,
-                                            distanceKm = liveViewModel.distanceFromUserKm(room),
-                                            isCurrent = room.code == activeRoomCode,
-                                            onJoin = {
-                                                roomCodeInput = room.code
-                                                if (session == null) {
-                                                    mainViewModel.showMessage("Pehle Member ya Host login karein")
-                                                } else {
-                                                    liveViewModel.joinRoom(room.code)
+                                    Text(
+                                        text = "Active Church Rooms (${activeRooms.size})",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = liveViewModel::refreshActiveRoomsOnce,
+                                        modifier = Modifier.testTag("refresh_rooms_feed_button")
+                                    ) {
+                                        Icon(Icons.Rounded.Refresh, contentDescription = "Refresh live rooms")
+                                    }
+                                    Icon(
+                                        imageVector = if (roomsFeedExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                        contentDescription = if (roomsFeedExpanded) "Collapse rooms feed" else "Expand rooms feed"
+                                    )
+                                }
+                            }
+
+                            AnimatedVisibility(visible = roomsFeedExpanded) {
+                                Column(
+                                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    // Filter bar: Area + Radius + GPS
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(modifier = Modifier.weight(1.2f)) {
+                                            OutlinedButton(
+                                                onClick = { filterAreaMenu = true },
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(48.dp)
+                                                    .testTag("filter_area_dropdown")
+                                            ) {
+                                                Text(areaLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                                            }
+                                            DropdownMenu(
+                                                expanded = filterAreaMenu,
+                                                onDismissRequest = { filterAreaMenu = false }
+                                            ) {
+                                                StaticChurchData.roomAreas.forEach { (key, label) ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(label) },
+                                                        onClick = {
+                                                            liveViewModel.setSelectedArea(key)
+                                                            filterAreaMenu = false
+                                                        }
+                                                    )
                                                 }
                                             }
+                                        }
+
+                                        Box(modifier = Modifier.weight(0.85f)) {
+                                            OutlinedButton(
+                                                onClick = { radiusMenu = true },
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(48.dp)
+                                            ) {
+                                                Text(if (maxRadiusKm >= 999) "Any km" else "${maxRadiusKm}km", maxLines = 1)
+                                                Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                                            }
+                                            DropdownMenu(
+                                                expanded = radiusMenu,
+                                                onDismissRequest = { radiusMenu = false }
+                                            ) {
+                                                listOf(9999 to "Any km", 10 to "10 km", 25 to "25 km", 50 to "50 km", 150 to "150 km").forEach { (km, label) ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(label) },
+                                                        onClick = {
+                                                            liveViewModel.setMaxRadiusKm(km)
+                                                            radiusMenu = false
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = { requestGpsAndRun() },
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp),
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (userLocation != null) LiveEmerald else MaterialTheme.colorScheme.outline
+                                            ),
+                                            modifier = Modifier
+                                                .height(48.dp)
+                                                .testTag("gps_filter_button")
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.MyLocation,
+                                                contentDescription = "Filter by GPS",
+                                                tint = if (userLocation != null) LiveEmerald else MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+
+                                    if (activeRooms.isEmpty()) {
+                                        Text(
+                                            text = "Is area mein abhi koi live room active nahi hai.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(vertical = 12.dp)
                                         )
+                                    } else {
+                                        activeRooms.forEach { room ->
+                                            ActiveRoomFeedRow(
+                                                room = room,
+                                                distanceKm = liveViewModel.distanceFromUserKm(room),
+                                                isCurrent = room.code == activeRoomCode,
+                                                onJoin = {
+                                                    roomCodeInput = room.code
+                                                    if (session == null) {
+                                                        mainViewModel.showMessage("Pehle Member ya Host login karein")
+                                                    } else {
+                                                        liveViewModel.joinRoom(room.code)
+                                                    }
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showMembersSheet && activeRoomCode != null) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showMembersSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.Groups,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Column {
+                        Text(
+                            text = "Joined Members (${members.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Room $activeRoomCode • $displayActiveRoomArea",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (members.isEmpty()) {
+                    Text(
+                        text = "Abhi koi member listed nahi hai.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                } else {
+                    members.forEach { member ->
+                        MemberRow(member)
                     }
                 }
             }
@@ -1207,7 +1372,7 @@ private fun ActiveRoomFeedRow(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     CategoryBadge(
-                        text = room.area.replaceFirstChar { it.uppercase() },
+                        text = formatRoomArea(room.area),
                         containerColor = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -1288,7 +1453,7 @@ private fun StageVerseCard(
             .fillMaxWidth()
             .testTag("stage_verse_${verse.id}")
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1308,14 +1473,14 @@ private fun StageVerseCard(
                         Icon(
                             Icons.Outlined.ContentCopy,
                             contentDescription = "Copy verse",
-                            modifier = Modifier.size(19.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                     IconButton(onClick = onShare) {
                         Icon(
                             Icons.Outlined.Share,
                             contentDescription = "Share verse",
-                            modifier = Modifier.size(19.dp),
+                            modifier = Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.secondary
                         )
                     }
@@ -1324,14 +1489,14 @@ private fun StageVerseCard(
                             Icon(
                                 Icons.Rounded.DeleteOutline,
                                 contentDescription = "Remove verse",
-                                modifier = Modifier.size(19.dp),
+                                modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.error
                             )
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = verse.text,
                 fontFamily = if (containsOriya) NotoSansOriya else LoraDisplay,
@@ -1392,4 +1557,11 @@ private fun MemberRow(member: LiveMember) {
             )
         }
     }
+}
+
+private fun formatRoomArea(area: String): String {
+    val clean = area.trim()
+    if (clean.isEmpty()) return "Nuagada"
+    return StaticChurchData.roomAreas.firstOrNull { it.first.equals(clean, ignoreCase = true) }?.second
+        ?: clean.replaceFirstChar { it.uppercase() }
 }

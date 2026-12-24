@@ -177,11 +177,14 @@ object StaticChurchData {
 
     val roomAreas = listOf(
         "ALL" to "All Areas",
-        "paralakhemundi" to "Paralakhemundi",
         "nuagada" to "Nuagada",
-        "serango" to "Serango",
-        "berhampur" to "Berhampur",
-        "other" to "Other"
+        "luhangar" to "Luhangar",
+        "muri" to "Muri",
+        "tarmangda" to "Tarmangda",
+        "kambara" to "Kambara",
+        "khajuripada" to "Khajuripada",
+        "paralakhemundi" to "Paralakhemundi",
+        "berhampur" to "Berhampur"
     )
 
     val months = listOf(
