@@ -231,6 +231,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _allReadingsExpanded.value = !_allReadingsExpanded.value
     }
 
+    fun setAllReadingsExpanded(expanded: Boolean) {
+        _allReadingsExpanded.value = expanded
+    }
+
     fun toggleNextSundayCard() {
         _showNextSundayCard.value = !_showNextSundayCard.value
     }

@@ -40,3 +40,10 @@ val LiveEmerald = Color(0xFF15803D)
 val LiveEmeraldBg = Color(0xFFDCFCE7)
 val LiveEmeraldBgDark = Color(0xFF0E3320)
 val DangerCrimson = Color(0xFFDC2626)
+
+// High-Contrast Splash Screen Palette (works identically in Light & Dark modes)
+val SplashNavy = Color(0xFF0F172A)
+val SplashDeepTeal = Color(0xFF134E4A)
+val SplashBadgeBg = Color(0xFF0B1120)
+val SplashGold = Color(0xFFFBBF24)
+

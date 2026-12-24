@@ -58,6 +58,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.theme.LiveEmerald
+import com.example.ui.theme.SplashBadgeBg
+import com.example.ui.theme.SplashDeepTeal
+import com.example.ui.theme.SplashGold
+import com.example.ui.theme.SplashNavy
 
 @Composable
 fun highlightedAnnotatedString(text: String, query: String): AnnotatedString {
@@ -321,8 +325,8 @@ fun SplashOverlay(
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.secondary
+                            SplashNavy,
+                            SplashDeepTeal
                         )
                     )
                 )
@@ -336,63 +340,69 @@ fun SplashOverlay(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.2f),
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary),
+                    color = SplashBadgeBg.copy(alpha = 0.78f),
+                    border = BorderStroke(2.5.dp, SplashGold),
                     modifier = Modifier.size(92.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = "✝",
                             style = MaterialTheme.typography.displaySmall,
-                            color = MaterialTheme.colorScheme.tertiary
+                            color = SplashGold
                         )
                     }
                 }
                 Spacer(Modifier.height(18.dp))
                 Surface(
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f))
+                    color = SplashBadgeBg,
+                    border = BorderStroke(1.5.dp, SplashGold)
                 ) {
                     Text(
                         text = "JAN – DEC 2027",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                        fontWeight = FontWeight.Bold,
+                        color = SplashGold,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 Text(
                     text = "Soura Reference",
                     style = MaterialTheme.typography.displaySmall,
                     color = Color.White,
+                    fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "Adiaran A Danardi Ol & Saura Kaninkinan",
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = Color.White.copy(alpha = 0.94f),
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Soura Baptist Christian Mandali Sammilani, Serango, Gajapati",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.78f),
+                    color = Color.White.copy(alpha = 0.85f),
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(28.dp))
                 Button(
                     onClick = onDismiss,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.tertiary,
-                        contentColor = MaterialTheme.colorScheme.onTertiary
+                        containerColor = SplashGold,
+                        contentColor = SplashNavy
                     ),
                     shape = CircleShape,
                     modifier = Modifier.testTag("splash_enter_button")
                 ) {
-                    Text("Enter App", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = "Enter App",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }

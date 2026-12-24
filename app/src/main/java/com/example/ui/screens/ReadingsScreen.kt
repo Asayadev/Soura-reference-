@@ -30,7 +30,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.BroadcastOnPersonal
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -115,12 +117,30 @@ fun ReadingsScreen(
     var expandedIds by remember { mutableStateOf(setOf<Int>()) }
     var fullscreenEntry by remember { mutableStateOf<ReadingEntry?>(null) }
     var jumpMenuOpen by remember { mutableStateOf(false) }
+    var monthMenuOpen by remember { mutableStateOf(false) }
     var headerVisible by remember { mutableStateOf(true) }
+    val selectedMonthLabel = remember(selectedMonth) {
+        StaticChurchData.months.firstOrNull { it.first == selectedMonth }?.second ?: "All 2027"
+    }
 
     val isAtTop by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 16
         }
+    }
+
+    // Re-sync expandedIds when filters change so single cards & Expand/Collapse All ALWAYS respond properly
+    LaunchedEffect(query, selectedMonth, selectedRoyong, specialOnly, readings.isEmpty()) {
+        expandedIds = when {
+            readings.isEmpty() -> emptySet()
+            query.isNotBlank() || selectedRoyong != "all" || allExpanded || readings.size <= 3 ->
+                readings.map { it.id }.toSet()
+            else -> emptySet()
+        }
+    }
+
+    val areAllVisibleExpanded by remember(readings, expandedIds) {
+        derivedStateOf { readings.isNotEmpty() && readings.all { it.id in expandedIds } }
     }
 
     LaunchedEffect(isAtTop) {
@@ -321,7 +341,7 @@ fun ReadingsScreen(
                             }
                         }
 
-                        // Compact Quick Action Pills: Next Sunday & Special Days
+                        // Compact Quick Action Pills: Next Sunday, Special Days & Year/Month Dropdown
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -351,48 +371,107 @@ fun ReadingsScreen(
                                 onClick = { viewModel.toggleSpecialOnly() },
                                 testTag = "special_days_chip"
                             )
+                            Box {
+                                val isMonthFiltered = selectedMonth != "all"
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isMonthFiltered) {
+                                        MaterialTheme.colorScheme.secondary
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f)
+                                    },
+                                    modifier = Modifier
+                                        .height(30.dp)
+                                        .clickable { monthMenuOpen = true }
+                                        .testTag("month_dropdown_button")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                        modifier = Modifier.padding(start = 9.dp, end = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = selectedMonthLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isMonthFiltered) {
+                                                MaterialTheme.colorScheme.onSecondary
+                                            } else {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            },
+                                            maxLines = 1
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.ArrowDropDown,
+                                            contentDescription = "Select month",
+                                            tint = if (isMonthFiltered) {
+                                                MaterialTheme.colorScheme.onSecondary
+                                            } else {
+                                                MaterialTheme.colorScheme.tertiary
+                                            },
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = monthMenuOpen,
+                                    onDismissRequest = { monthMenuOpen = false }
+                                ) {
+                                    StaticChurchData.months.forEach { (mCode, mLabel) ->
+                                        val active = selectedMonth == mCode
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = mLabel,
+                                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                                    color = if (active) {
+                                                        MaterialTheme.colorScheme.secondary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    }
+                                                )
+                                            },
+                                            trailingIcon = if (active) {
+                                                {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Check,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.secondary,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            } else null,
+                                            onClick = {
+                                                monthMenuOpen = false
+                                                viewModel.setSelectedMonth(mCode)
+                                            },
+                                            modifier = Modifier.testTag("month_option_$mCode")
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
 
-                // Compact Month + Royong Filter Strip
-                Column(
+                // Compact Royong Filter Strip (Month row moved to top dropdown!)
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.background)
-                        .padding(top = 5.dp, bottom = 3.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        items(StaticChurchData.months) { (mCode, mLabel) ->
-                            CompactFilterChip(
-                                label = mLabel,
-                                selected = selectedMonth == mCode,
-                                selectedBg = MaterialTheme.colorScheme.secondary,
-                                selectedFg = MaterialTheme.colorScheme.onSecondary,
-                                onClick = { viewModel.setSelectedMonth(mCode) },
-                                testTag = "month_chip_$mCode"
-                            )
-                        }
-                    }
-
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        items(royongs) { (key, label, activeColor) ->
-                            CompactFilterChip(
-                                label = label,
-                                selected = selectedRoyong == key,
-                                selectedBg = activeColor,
-                                selectedFg = Color.White,
-                                onClick = { viewModel.setSelectedRoyong(key) },
-                                testTag = "royong_chip_$key"
-                            )
-                        }
+                    items(royongs) { (key, label, activeColor) ->
+                        CompactFilterChip(
+                            label = label,
+                            selected = selectedRoyong == key,
+                            selectedBg = activeColor,
+                            selectedFg = Color.White,
+                            onClick = { viewModel.setSelectedRoyong(key) },
+                            testTag = "royong_chip_$key"
+                        )
                     }
                 }
             }
@@ -454,7 +533,15 @@ fun ReadingsScreen(
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .height(26.dp)
-                            .clickable(onClick = viewModel::toggleAllReadingsExpanded)
+                            .clickable {
+                                if (areAllVisibleExpanded) {
+                                    expandedIds = emptySet()
+                                    viewModel.setAllReadingsExpanded(false)
+                                } else {
+                                    expandedIds = readings.map { it.id }.toSet()
+                                    viewModel.setAllReadingsExpanded(true)
+                                }
+                            }
                             .testTag("expand_all_readings_button")
                     ) {
                         Box(
@@ -462,7 +549,7 @@ fun ReadingsScreen(
                             modifier = Modifier.padding(horizontal = 9.dp)
                         ) {
                             Text(
-                                text = if (allExpanded) "Collapse All" else "Expand All",
+                                text = if (areAllVisibleExpanded) "Collapse All" else "Expand All",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary
@@ -554,10 +641,9 @@ fun ReadingsScreen(
                     )
                 }
             } else {
-                val autoOpen = query.isNotBlank() || allExpanded || selectedRoyong != "all" || readings.size <= 3
                 items(readings, key = { it.id }) { entry ->
                     val visibleItems = if (selectedRoyong == "all") entry.items else entry.items.filter { it.type == selectedRoyong }
-                    val isOpen = autoOpen || entry.id in expandedIds
+                    val isOpen = entry.id in expandedIds
                     ReadingCard(
                         entry = entry,
                         visibleItems = visibleItems,
@@ -567,10 +653,10 @@ fun ReadingsScreen(
                         onToggleExpand = {
                             expandedIds = if (entry.id in expandedIds) expandedIds - entry.id else expandedIds + entry.id
                         },
-                        onShare = { shareTextViaWhatsApp(context, formatReadingShareText(entry)) },
+                        onShare = { shareTextViaWhatsApp(context, formatReadingShareText(entry, selectedRoyong)) },
                         onFullscreen = { fullscreenEntry = entry },
                         onPushLive = {
-                            onPushLive(formatReadingLiveText(entry))
+                            onPushLive(formatReadingLiveText(entry, selectedRoyong))
                             viewModel.showMessage("Pushed ${entry.date} reading to Live Room")
                         }
                     )
@@ -580,14 +666,31 @@ fun ReadingsScreen(
     }
 
     fullscreenEntry?.let { entry ->
+        val visibleFullscreenItems = remember(entry, selectedRoyong) {
+            if (selectedRoyong == "all") entry.items else entry.items.filter { it.type == selectedRoyong }
+        }
+        val activeRoyongLabel = StaticChurchData.royongNames[selectedRoyong]
+        val fullscreenSubtitle = listOfNotNull(
+            entry.occasion.takeIf { it.isNotBlank() },
+            activeRoyongLabel
+        ).joinToString(" • ").ifBlank { "Danardi Ol 2027" }
+
         FullscreenTextDialog(
             title = "${entry.date} — ${entry.no}",
-            subtitle = entry.occasion.ifBlank { "Danardi Ol 2027" },
+            subtitle = fullscreenSubtitle,
             onDismiss = { fullscreenEntry = null }
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                entry.items.forEach { item ->
-                    ReadingSubBox(item = item, query = query, large = true)
+                if (visibleFullscreenItems.isEmpty()) {
+                    EmptyStateCard(
+                        title = "Is filter ke liye koi part nahi hai",
+                        subtitle = "Selected Royong (${selectedRoyong}) is reading mein available nahi hai.",
+                        icon = Icons.Rounded.MenuBook
+                    )
+                } else {
+                    visibleFullscreenItems.forEach { item ->
+                        ReadingSubBox(item = item, query = query, large = true)
+                    }
                 }
             }
         }
@@ -814,17 +917,19 @@ private fun ReadingSubBox(
     }
 }
 
-private fun formatReadingShareText(entry: ReadingEntry): String {
+private fun formatReadingShareText(entry: ReadingEntry, selectedRoyong: String = "all"): String {
     val header = "${entry.date} ${entry.occasion.ifBlank { entry.no }}"
-    val body = entry.items.joinToString("\n\n") { i ->
+    val items = if (selectedRoyong == "all") entry.items else entry.items.filter { it.type == selectedRoyong }
+    val body = items.joinToString("\n\n") { i ->
         val prefix = if (i.type == "-") "" else "${i.type} "
         "$prefix${i.ref}\n${i.pr}\n${i.h}"
     }
     return "$header\n\n$body"
 }
 
-private fun formatReadingLiveText(entry: ReadingEntry): String {
-    return entry.date + "\n\n" + entry.items.joinToString("\n\n") { i ->
+private fun formatReadingLiveText(entry: ReadingEntry, selectedRoyong: String = "all"): String {
+    val items = if (selectedRoyong == "all") entry.items else entry.items.filter { it.type == selectedRoyong }
+    return entry.date + "\n\n" + items.joinToString("\n\n") { i ->
         listOf(i.ref, i.pr, i.h).filter { it.isNotBlank() }.joinToString("\n")
     }
 }
@@ -852,8 +957,8 @@ private fun CompactActionPill(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            modifier = Modifier.padding(horizontal = 10.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp)
         ) {
             Icon(
                 imageVector = icon,
@@ -864,7 +969,7 @@ private fun CompactActionPill(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (selected) selectedFg else unselectedFg,
                 maxLines = 1
