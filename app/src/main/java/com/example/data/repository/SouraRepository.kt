@@ -2,6 +2,7 @@ package com.example.data.repository
 
 import android.content.Context
 import com.example.data.local.AppDatabase
+import com.example.data.local.AssetCrypto
 import com.example.data.local.NoteEntity
 import com.example.data.local.PreferencesManager
 import com.example.data.local.ReadingEntity
@@ -71,7 +72,11 @@ class SouraRepository(
 
     suspend fun ensureBundledDataSeeded() = withContext(Dispatchers.IO) {
         if (songDao.countAll() == 0) {
-            val songsJson = context.assets.open("songs.json").bufferedReader().use { it.readText() }
+            val songsJson = AssetCrypto.decryptAsset(
+                context = context,
+                assetName = AssetCrypto.SONGS_ASSET,
+                secretKey = AssetCrypto.SONGS_KEY
+            )
             val arr = JSONArray(songsJson)
             val entities = mutableListOf<SongEntity>()
             for (i in 0 until arr.length()) {
@@ -93,7 +98,11 @@ class SouraRepository(
         }
 
         if (readingDao.countAll() == 0) {
-            val readingsJson = context.assets.open("readings.json").bufferedReader().use { it.readText() }
+            val readingsJson = AssetCrypto.decryptAsset(
+                context = context,
+                assetName = AssetCrypto.READINGS_ASSET,
+                secretKey = AssetCrypto.READINGS_KEY
+            )
             val arr = JSONArray(readingsJson)
             val entities = mutableListOf<ReadingEntity>()
             for (i in 0 until arr.length()) {
@@ -115,7 +124,11 @@ class SouraRepository(
     }
 
     suspend fun loadBibleBooks(): List<BibleBook> = withContext(Dispatchers.IO) {
-        val raw = context.assets.open("bible_books.json").bufferedReader().use { it.readText() }
+        val raw = AssetCrypto.decryptAsset(
+            context = context,
+            assetName = AssetCrypto.BIBLE_BOOKS_ASSET,
+            secretKey = AssetCrypto.BIBLE_BOOKS_KEY
+        )
         val arr = JSONArray(raw)
         buildList {
             for (i in 0 until arr.length()) {
