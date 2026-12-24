@@ -129,19 +129,29 @@ fun SouraReferenceApp(
     val snackbarHostState = remember { SnackbarHostState() }
     var currentTab by rememberSaveable { mutableStateOf(AppTab.READINGS) }
     var showSplash by rememberSaveable { mutableStateOf(true) }
-    var showSheetsSyncDialog by remember { mutableStateOf(false) }
+    var showFirebaseSyncDialog by remember { mutableStateOf(false) }
 
     val snackbarMessage by mainViewModel.snackbarMessage.collectAsStateWithLifecycle()
     val activeRoomCode by liveViewModel.activeRoomCode.collectAsStateWithLifecycle()
     val isLiveHost by liveViewModel.isHost.collectAsStateWithLifecycle()
     val stageVerses by liveViewModel.stageVersesLatestFirst.collectAsStateWithLifecycle()
-    val sheetsUrl by mainViewModel.sheetsUrl.collectAsStateWithLifecycle()
+    val authSession by liveViewModel.authSession.collectAsStateWithLifecycle()
+    val allSongs by mainViewModel.allSongs.collectAsStateWithLifecycle()
     val lastSyncText by mainViewModel.lastSyncText.collectAsStateWithLifecycle()
     val syncState by mainViewModel.syncState.collectAsStateWithLifecycle()
+    val cloudSongsCount = remember(allSongs) {
+        allSongs.count { it.source == com.example.data.model.SongSource.FIREBASE.value }
+    }
 
     LaunchedEffect(Unit) {
         delay(1700)
         showSplash = false
+    }
+
+    LaunchedEffect(currentTab) {
+        if (currentTab == AppTab.SONGS) {
+            mainViewModel.syncFirebaseSongs(silent = true, idToken = authSession?.idToken)
+        }
     }
 
     LaunchedEffect(snackbarMessage) {
@@ -264,7 +274,7 @@ fun SouraReferenceApp(
                                     viewModel = mainViewModel,
                                     isLiveHost = isHostActive,
                                     onPushLive = { title -> liveViewModel.pushVerse(title, splitLines = false) },
-                                    onOpenSheetsSync = { showSheetsSyncDialog = true }
+                                    onOpenFirebaseSync = { showFirebaseSyncDialog = true }
                                 )
 
                                 AppTab.LIVE -> LiveRoomScreen(
@@ -276,11 +286,12 @@ fun SouraReferenceApp(
 
                                 AppTab.MORE -> MoreScreen(
                                     viewModel = mainViewModel,
+                                    authIdToken = authSession?.idToken,
                                     onOpenFavorites = {
                                         mainViewModel.setSongCategory("fav")
                                         currentTab = AppTab.SONGS
                                     },
-                                    onOpenSheetsSyncDialog = { showSheetsSyncDialog = true }
+                                    onOpenFirebaseSyncDialog = { showFirebaseSyncDialog = true }
                                 )
                             }
                         }
@@ -306,15 +317,18 @@ fun SouraReferenceApp(
         )
     }
 
-    if (showSheetsSyncDialog) {
-        SheetsSyncDialog(
-            initialUrl = sheetsUrl,
+    if (showFirebaseSyncDialog) {
+        FirebaseSyncDialog(
+            totalSongs = allSongs.size,
+            syncedCount = cloudSongsCount,
             lastSyncText = lastSyncText,
             syncState = syncState,
-            onSyncSheets = { url -> mainViewModel.syncGoogleSheetsSongs(url) },
-            onSyncCloud = { mainViewModel.syncFirebaseSongs(silent = false) },
+            onSyncFirebase = {
+                mainViewModel.syncFirebaseSongs(silent = false, idToken = authSession?.idToken)
+            },
+            onClearSynced = { mainViewModel.clearSyncedFirebaseSongs() },
             onDismiss = {
-                showSheetsSyncDialog = false
+                showFirebaseSyncDialog = false
                 if (syncState !is SyncState.Syncing) {
                     mainViewModel.clearSyncState()
                 }
@@ -324,16 +338,15 @@ fun SouraReferenceApp(
 }
 
 @Composable
-private fun SheetsSyncDialog(
-    initialUrl: String,
+private fun FirebaseSyncDialog(
+    totalSongs: Int,
+    syncedCount: Int,
     lastSyncText: String,
     syncState: SyncState,
-    onSyncSheets: (String) -> Unit,
-    onSyncCloud: () -> Unit,
+    onSyncFirebase: () -> Unit,
+    onClearSynced: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var urlInput by rememberSaveable { mutableStateOf(initialUrl) }
-
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -364,12 +377,12 @@ private fun SheetsSyncDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                Icons.Rounded.TableView,
+                                Icons.Rounded.CloudSync,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.tertiary
                             )
                             Text(
-                                text = "Sync Songs Offline",
+                                text = "Firebase Songs Sync",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
@@ -389,21 +402,35 @@ private fun SheetsSyncDialog(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Apna Google Sheets link (/edit, /pub, CSV export) ya Sheet ID paste karein. Songs Room DB mein offline save ho jayenge.",
+                        text = "Naye songs seedhe Firebase se sync hokar phone ke offline Room database mein save ho jate hain.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(
-                        value = urlInput,
-                        onValueChange = { urlInput = it },
-                        label = { Text("Google Sheets URL / ID") },
-                        placeholder = { Text("https://docs.google.com/spreadsheets/d/...") },
-                        singleLine = true,
+
+                    Surface(
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("dialog_sheets_url_input")
-                    )
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Total Songs Offline",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "$totalSongs ($syncedCount Firebase)",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
 
                     if (lastSyncText.isNotBlank()) {
                         Text(
@@ -437,8 +464,8 @@ private fun SheetsSyncDialog(
                     }
 
                     Button(
-                        onClick = { onSyncSheets(urlInput.trim()) },
-                        enabled = syncState !is SyncState.Syncing && urlInput.isNotBlank(),
+                        onClick = onSyncFirebase,
+                        enabled = syncState !is SyncState.Syncing,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.secondary,
                             contentColor = MaterialTheme.colorScheme.onSecondary
@@ -447,25 +474,25 @@ private fun SheetsSyncDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
-                            .testTag("dialog_sync_sheets_button")
-                    ) {
-                        Icon(Icons.Rounded.TableView, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Sync from Google Sheets")
-                    }
-
-                    OutlinedButton(
-                        onClick = onSyncCloud,
-                        enabled = syncState !is SyncState.Syncing,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("dialog_sync_cloud_button")
+                            .testTag("dialog_sync_firebase_button")
                     ) {
                         Icon(Icons.Rounded.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Sync Firebase Cloud Songs")
+                        Text("Sync Now from Firebase")
+                    }
+
+                    if (syncedCount > 0) {
+                        OutlinedButton(
+                            onClick = onClearSynced,
+                            enabled = syncState !is SyncState.Syncing,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("dialog_clear_firebase_button")
+                        ) {
+                            Text("Clear Synced Songs ($syncedCount)", color = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
             }

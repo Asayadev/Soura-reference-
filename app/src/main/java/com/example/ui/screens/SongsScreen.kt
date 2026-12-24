@@ -83,7 +83,7 @@ fun SongsScreen(
     viewModel: MainViewModel,
     isLiveHost: Boolean,
     onPushLive: (String) -> Unit,
-    onOpenSheetsSync: () -> Unit,
+    onOpenFirebaseSync: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -134,12 +134,12 @@ fun SongsScreen(
                         )
                     }
                     IconButton(
-                        onClick = onOpenSheetsSync,
+                        onClick = onOpenFirebaseSync,
                         modifier = Modifier.testTag("songs_sync_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CloudSync,
-                            contentDescription = "Sync songs from Google Sheets or Cloud",
+                            contentDescription = "Sync songs from Firebase",
                             tint = MaterialTheme.colorScheme.tertiary
                         )
                     }

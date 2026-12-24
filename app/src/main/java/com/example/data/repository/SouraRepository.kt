@@ -154,38 +154,26 @@ class SouraRepository(
         noteDao.deleteById(id)
     }
 
-    suspend fun syncFirebaseSongs(): Result<Int> = withContext(Dispatchers.IO) {
-        val result = firebaseService.fetchCloudSongs()
+    suspend fun syncFirebaseSongs(idToken: String? = null): Result<Int> = withContext(Dispatchers.IO) {
+        val result = firebaseService.fetchCloudSongs(idToken)
         result.map { incoming ->
             val favIds = songDao.getFavoriteIds().toSet()
             songDao.deleteBySource(SongSource.FIREBASE.value)
+            songDao.deleteBySource(SongSource.SHEETS.value)
             if (incoming.isNotEmpty()) {
                 val merged = incoming.map { it.copy(isFavorite = it.id in favIds) }
                 songDao.insertAll(merged)
             }
             val time = formatTimeNow()
-            prefs.setLastSync("Cloud: ${incoming.size} new song(s) • $time")
+            prefs.setLastSync("Firebase: ${incoming.size} song(s) synced • $time")
             incoming.size
         }
     }
 
-    suspend fun syncGoogleSheetsSongs(url: String): Result<Int> = withContext(Dispatchers.IO) {
-        prefs.setSheetsUrl(url)
-        val result = sheetsService.fetchSongsFromSheet(url)
-        result.map { incoming ->
-            val favIds = songDao.getFavoriteIds().toSet()
-            songDao.deleteBySource(SongSource.SHEETS.value)
-            val merged = incoming.map { it.copy(isFavorite = it.id in favIds) }
-            songDao.insertAll(merged)
-            val time = formatTimeNow()
-            prefs.setLastSync("Sheets: ${merged.size} song(s) synced • $time")
-            merged.size
-        }
-    }
-
-    suspend fun clearSyncedSheetsSongs() = withContext(Dispatchers.IO) {
+    suspend fun clearSyncedFirebaseSongs() = withContext(Dispatchers.IO) {
+        songDao.deleteBySource(SongSource.FIREBASE.value)
         songDao.deleteBySource(SongSource.SHEETS.value)
-        prefs.setLastSync("Cleared Google Sheets songs • ${formatTimeNow()}")
+        prefs.setLastSync("Cleared Firebase synced songs • ${formatTimeNow()}")
     }
 
     private fun parseReadingItems(jsonStr: String): List<ReadingItem> {

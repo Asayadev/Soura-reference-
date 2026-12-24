@@ -81,8 +81,9 @@ import com.example.ui.viewmodel.MainViewModel
 @Composable
 fun MoreScreen(
     viewModel: MainViewModel,
+    authIdToken: String?,
     onOpenFavorites: () -> Unit,
-    onOpenSheetsSyncDialog: () -> Unit,
+    onOpenFirebaseSyncDialog: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -90,18 +91,16 @@ fun MoreScreen(
     val ownerProfile by viewModel.ownerProfile.collectAsStateWithLifecycle()
     val allSongs by viewModel.allSongs.collectAsStateWithLifecycle()
     val notes by viewModel.notes.collectAsStateWithLifecycle()
-    val sheetsUrl by viewModel.sheetsUrl.collectAsStateWithLifecycle()
     val lastSyncText by viewModel.lastSyncText.collectAsStateWithLifecycle()
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
 
     val favCount = remember(allSongs) { allSongs.count { it.isFavorite } }
-    val sheetsCount = remember(allSongs) { allSongs.count { it.source == SongSource.SHEETS.value } }
     val cloudCount = remember(allSongs) { allSongs.count { it.source == SongSource.FIREBASE.value } }
+    val bundledCount = remember(allSongs) { allSongs.size - cloudCount }
 
     var ahiman by rememberSaveable { mutableStateOf(ownerProfile.ahiman) }
     var ranukkun by rememberSaveable { mutableStateOf(ownerProfile.ranukkun) }
     var pallin by rememberSaveable { mutableStateOf(ownerProfile.pallin) }
-    var urlInput by rememberSaveable { mutableStateOf(sheetsUrl) }
 
     var showNotesDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
@@ -110,9 +109,6 @@ fun MoreScreen(
         if (ahiman.isBlank() && ownerProfile.ahiman.isNotBlank()) ahiman = ownerProfile.ahiman
         if (ranukkun.isBlank() && ownerProfile.ranukkun.isNotBlank()) ranukkun = ownerProfile.ranukkun
         if (pallin.isBlank() && ownerProfile.pallin.isNotBlank()) pallin = ownerProfile.pallin
-    }
-    LaunchedEffect(sheetsUrl) {
-        if (urlInput.isBlank() && sheetsUrl.isNotBlank()) urlInput = sheetsUrl
     }
 
     LazyColumn(
@@ -242,18 +238,18 @@ fun MoreScreen(
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     MoreMenuRow(
-                        icon = Icons.Rounded.TableView,
+                        icon = Icons.Rounded.CloudSync,
                         iconTint = MaterialTheme.colorScheme.tertiary,
-                        title = "Google Sheets Sync Dialog",
-                        subtitle = if (sheetsCount > 0) "$sheetsCount synced from Sheets" else "Import songs from Google Sheets URL",
-                        onClick = onOpenSheetsSyncDialog,
-                        testTag = "more_sheets_dialog_row"
+                        title = "Firebase Songs Sync",
+                        subtitle = if (cloudCount > 0) "$cloudCount synced from Firebase" else "Sync latest songs directly from Firebase",
+                        onClick = onOpenFirebaseSyncDialog,
+                        testTag = "more_firebase_dialog_row"
                     )
                 }
             }
         }
 
-        // Google Sheets & Firebase Cloud Sync Panel
+        // Firebase Songs Sync Panel
         item(key = "sync_panel") {
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -272,28 +268,22 @@ fun MoreScreen(
                         Icon(Icons.Rounded.CloudSync, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                         Column {
                             Text(
-                                text = "Songs Sync (Offline Room DB)",
+                                text = "Firebase Songs Sync (Offline Room DB)",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Bundled + $cloudCount Cloud + $sheetsCount Google Sheets",
+                                text = "$bundledCount Bundled + $cloudCount Synced from Firebase",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    OutlinedTextField(
-                        value = urlInput,
-                        onValueChange = { urlInput = it },
-                        label = { Text("Google Sheets URL or Sheet ID") },
-                        placeholder = { Text("https://docs.google.com/spreadsheets/d/...") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("more_sheets_url_input")
+                    Text(
+                        text = "Naye songs seedhe Firebase se sync hokar phone mein offline save ho jate hain — bina URL daale.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     if (lastSyncText.isNotBlank()) {
@@ -322,46 +312,32 @@ fun MoreScreen(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Button(
+                        onClick = { viewModel.syncFirebaseSongs(silent = false, idToken = authIdToken) },
+                        enabled = syncState !is SyncState.Syncing,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("more_sync_firebase_button")
                     ) {
-                        Button(
-                            onClick = { viewModel.syncGoogleSheetsSongs(urlInput.trim()) },
-                            enabled = syncState !is SyncState.Syncing && urlInput.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.secondary,
-                                contentColor = MaterialTheme.colorScheme.onSecondary
-                            ),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("more_sync_sheets_button")
-                        ) {
-                            Text("Sync Sheets")
-                        }
-                        OutlinedButton(
-                            onClick = { viewModel.syncFirebaseSongs(silent = false) },
-                            enabled = syncState !is SyncState.Syncing,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("more_sync_cloud_button")
-                        ) {
-                            Text("Cloud Sync")
-                        }
+                        Icon(Icons.Rounded.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Sync Songs from Firebase")
                     }
 
-                    if (sheetsCount > 0) {
+                    if (cloudCount > 0) {
                         TextButton(
-                            onClick = viewModel::clearSyncedSheetsSongs,
-                            modifier = Modifier.testTag("clear_sheets_songs_button")
+                            onClick = viewModel::clearSyncedFirebaseSongs,
+                            modifier = Modifier.testTag("clear_firebase_songs_button")
                         ) {
                             Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.width(4.dp))
-                            Text("Clear Google Sheets Songs ($sheetsCount)", color = MaterialTheme.colorScheme.error)
+                            Text("Clear Synced Firebase Songs ($cloudCount)", color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }

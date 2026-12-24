@@ -263,19 +263,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun syncFirebaseSongs(silent: Boolean = false) {
+    fun syncFirebaseSongs(silent: Boolean = false, idToken: String? = null) {
         viewModelScope.launch {
-            if (!silent) _syncState.value = SyncState.Syncing("Syncing Firebase cloud songs…")
-            val result = repository.syncFirebaseSongs()
+            if (!silent) _syncState.value = SyncState.Syncing("Syncing songs from Firebase…")
+            val result = repository.syncFirebaseSongs(idToken)
             result.onSuccess { count ->
                 if (!silent) {
-                    val msg = if (count > 0) "Synced $count cloud song(s)" else "Already up to date"
+                    val msg = if (count > 0) "Synced $count song(s) from Firebase" else "Firebase songs: already up to date (0 new)"
                     _syncState.value = SyncState.Success(msg)
                     _snackbarMessage.value = msg
                 }
             }.onFailure { err ->
                 if (!silent) {
-                    val msg = "Cloud sync failed: ${err.message ?: "Check internet"}"
+                    val msg = "Firebase sync failed: ${err.message ?: "Internet check karein"}"
                     _syncState.value = SyncState.Error(msg)
                     _snackbarMessage.value = msg
                 }
@@ -283,27 +283,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun syncGoogleSheetsSongs(rawUrl: String) {
+    fun clearSyncedFirebaseSongs() {
         viewModelScope.launch {
-            _syncState.value = SyncState.Syncing("Downloading songs from Google Sheets…")
-            val result = repository.syncGoogleSheetsSongs(rawUrl)
-            result.onSuccess { count ->
-                val msg = "Synced $count song(s) from Google Sheets"
-                _syncState.value = SyncState.Success(msg)
-                _snackbarMessage.value = msg
-            }.onFailure { err ->
-                val msg = err.message ?: "Google Sheets sync failed"
-                _syncState.value = SyncState.Error(msg)
-                _snackbarMessage.value = msg
-            }
-        }
-    }
-
-    fun clearSyncedSheetsSongs() {
-        viewModelScope.launch {
-            repository.clearSyncedSheetsSongs()
-            _syncState.value = SyncState.Success("Google Sheets songs removed")
-            _snackbarMessage.value = "Google Sheets songs removed"
+            repository.clearSyncedFirebaseSongs()
+            _syncState.value = SyncState.Success("Synced Firebase songs removed")
+            _snackbarMessage.value = "Synced Firebase songs removed"
         }
     }
 

@@ -166,10 +166,19 @@ class FirebaseLiveService {
 
     // region Cloud Songs Sync
 
-    suspend fun fetchCloudSongs(): Result<List<SongEntity>> = withContext(Dispatchers.IO) {
+    suspend fun fetchCloudSongs(idToken: String? = null): Result<List<SongEntity>> = withContext(Dispatchers.IO) {
         runCatching {
-            val url = "$DATABASE_URL/songs.json?t=${System.currentTimeMillis()}"
-            val raw = getJson(url)
+            val baseUrl = "$DATABASE_URL/songs.json"
+            val raw = try {
+                getJson("$baseUrl?t=${System.currentTimeMillis()}")
+            } catch (e: IOException) {
+                val msg = e.message.orEmpty()
+                if (!idToken.isNullOrBlank() && (msg.contains("Permission", ignoreCase = true) || msg.contains("401") || msg.contains("403"))) {
+                    getJson("$baseUrl?auth=$idToken&t=${System.currentTimeMillis()}")
+                } else {
+                    throw e
+                }
+            }
             if (raw.isBlank() || raw == "null") return@runCatching emptyList()
             val list = mutableListOf<SongEntity>()
             val trimmed = raw.trim()
@@ -197,12 +206,16 @@ class FirebaseLiveService {
     }
 
     private fun parseCloudSong(obj: JSONObject, index: Int): SongEntity? {
-        val title = obj.optString("title").trim()
-        val lyrics = obj.optString("lyrics").trim()
+        val title = obj.optString("title").ifBlank { obj.optString("name") }.trim()
+        val lyrics = obj.optString("lyrics").ifBlank { obj.optString("text") }.trim()
         if (title.isBlank() && lyrics.isBlank()) return null
-        val rawCat = obj.optString("cat").trim()
-        val cat = if (rawCat in listOf("Songs", "Sanenken", "Special")) rawCat else "Songs"
-        val finalTitle = title.ifBlank { "Cloud Song ${index + 1}" }
+        val rawCat = obj.optString("cat").ifBlank { obj.optString("category") }.trim()
+        val cat = when {
+            rawCat.equals("Sanenken", ignoreCase = true) -> "Sanenken"
+            rawCat.equals("Special", ignoreCase = true) -> "Special"
+            else -> "Songs"
+        }
+        val finalTitle = title.ifBlank { "Song No.${349 + index + 1}" }
         return SongEntity(
             id = 100000 + index,
             title = finalTitle,
