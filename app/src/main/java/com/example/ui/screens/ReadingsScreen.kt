@@ -1,9 +1,15 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,22 +39,20 @@ import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,7 +60,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
@@ -105,212 +115,361 @@ fun ReadingsScreen(
     var expandedIds by remember { mutableStateOf(setOf<Int>()) }
     var fullscreenEntry by remember { mutableStateOf<ReadingEntry?>(null) }
     var jumpMenuOpen by remember { mutableStateOf(false) }
+    var headerVisible by remember { mutableStateOf(true) }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        // Header
-        Surface(
-            color = MaterialTheme.colorScheme.primary,
-            shadowElevation = 3.dp
+    val isAtTop by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 16
+        }
+    }
+
+    LaunchedEffect(isAtTop) {
+        if (isAtTop) headerVisible = true
+    }
+
+    val nestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < -14f && !isAtTop) {
+                    headerVisible = false
+                } else if (available.y > 14f) {
+                    headerVisible = true
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val royongs = remember(primaryColor) {
+        listOf(
+            Triple("all", "All (P+B+T)", primaryColor),
+            Triple("P.", "P — Pasijanji", RoyongPColor),
+            Triple("B.", "B — Buhanganji", RoyongBColor),
+            Triple("T.", "T — Tonananji", RoyongTColor)
+        )
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(nestedScrollConnection)
+    ) {
+        // Collapsible Compact Header + Filter Strip
+        AnimatedVisibility(
+            visible = headerVisible,
+            enter = expandVertically(animationSpec = tween(200)) + fadeIn(animationSpec = tween(160)),
+            exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(animationSpec = tween(140))
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Compact Top Header
+                Surface(
+                    color = MaterialTheme.colorScheme.primary,
+                    shadowElevation = 2.dp
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Danardi Ol 2027",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                        Text(
-                            text = "Soura Baptist Christian Mandali",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
-                        )
-                    }
-                    Box {
-                        IconButton(
-                            onClick = { jumpMenuOpen = true },
-                            modifier = Modifier.testTag("reading_date_jump_button")
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 7.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DateRange,
-                                contentDescription = "Jump to date",
-                                tint = MaterialTheme.colorScheme.tertiary
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = jumpMenuOpen,
-                            onDismissRequest = { jumpMenuOpen = false }
-                        ) {
-                            readings.forEachIndexed { idx, entry ->
-                                DropdownMenuItem(
-                                    text = {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Danardi Ol 2027",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "• SBCM",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.72f),
+                                    maxLines = 1
+                                )
+                            }
+                            Box {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
+                                    modifier = Modifier
+                                        .height(30.dp)
+                                        .clickable { jumpMenuOpen = true }
+                                        .testTag("reading_date_jump_button")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DateRange,
+                                            contentDescription = "Jump to date",
+                                            tint = MaterialTheme.colorScheme.tertiary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
                                         Text(
-                                            text = "${entry.date} — ${entry.no}" +
-                                                if (entry.occasion.isNotBlank()) " (${entry.occasion})" else "",
+                                            text = "Jump",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onPrimary
+                                        )
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = jumpMenuOpen,
+                                    onDismissRequest = { jumpMenuOpen = false }
+                                ) {
+                                    readings.forEachIndexed { idx, entry ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = "${entry.date} — ${entry.no}" +
+                                                        if (entry.occasion.isNotBlank()) " (${entry.occasion})" else "",
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            },
+                                            onClick = {
+                                                jumpMenuOpen = false
+                                                expandedIds = expandedIds + entry.id
+                                                scope.launch {
+                                                    listState.animateScrollToItem(idx)
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Slim 40dp Search Bar
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(40.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    if (query.isEmpty()) {
+                                        Text(
+                                            text = "Search date, scripture, or theme…",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                    },
-                                    onClick = {
-                                        jumpMenuOpen = false
-                                        expandedIds = expandedIds + entry.id
-                                        scope.launch {
-                                            listState.animateScrollToItem(idx)
-                                        }
                                     }
+                                    BasicTextField(
+                                        value = query,
+                                        onValueChange = viewModel::setReadingSearchQuery,
+                                        singleLine = true,
+                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontSize = 13.5.sp
+                                        ),
+                                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("reading_search_input")
+                                    )
+                                }
+                                if (query.isNotEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clickable { viewModel.setReadingSearchQuery("") }
+                                            .testTag("clear_reading_search"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Clear search",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Compact Quick Action Pills: Next Sunday & Special Days
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CompactActionPill(
+                                label = "Next Sunday",
+                                icon = Icons.Rounded.Today,
+                                selected = showNextSunday,
+                                selectedBg = MaterialTheme.colorScheme.tertiary,
+                                selectedFg = MaterialTheme.colorScheme.onTertiary,
+                                unselectedBg = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
+                                unselectedFg = MaterialTheme.colorScheme.onPrimary,
+                                unselectedIconTint = MaterialTheme.colorScheme.tertiary,
+                                onClick = { viewModel.toggleNextSundayCard() },
+                                testTag = "next_sunday_chip"
+                            )
+                            CompactActionPill(
+                                label = "Special Days",
+                                icon = Icons.Rounded.Star,
+                                selected = specialOnly,
+                                selectedBg = SpecialAmber,
+                                selectedFg = Color.White,
+                                unselectedBg = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
+                                unselectedFg = MaterialTheme.colorScheme.onPrimary,
+                                unselectedIconTint = MaterialTheme.colorScheme.tertiary,
+                                onClick = { viewModel.toggleSpecialOnly() },
+                                testTag = "special_days_chip"
+                            )
+                        }
+                    }
+                }
+
+                // Compact Month + Royong Filter Strip
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(top = 5.dp, bottom = 3.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        items(StaticChurchData.months) { (mCode, mLabel) ->
+                            CompactFilterChip(
+                                label = mLabel,
+                                selected = selectedMonth == mCode,
+                                selectedBg = MaterialTheme.colorScheme.secondary,
+                                selectedFg = MaterialTheme.colorScheme.onSecondary,
+                                onClick = { viewModel.setSelectedMonth(mCode) },
+                                testTag = "month_chip_$mCode"
+                            )
+                        }
+                    }
+
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        items(royongs) { (key, label, activeColor) ->
+                            CompactFilterChip(
+                                label = label,
+                                selected = selectedRoyong == key,
+                                selectedBg = activeColor,
+                                selectedFg = Color.White,
+                                onClick = { viewModel.setSelectedRoyong(key) },
+                                testTag = "royong_chip_$key"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Ultra-compact sticky status & expand bar
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            tonalElevation = if (!headerVisible) 2.dp else 0.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Total: ${readings.size} reading(s)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!headerVisible) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier
+                                .height(26.dp)
+                                .clickable { headerVisible = true }
+                                .testTag("show_readings_header_button")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Tune,
+                                    contentDescription = "Show search and filters",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Search / Filters",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
                         }
                     }
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = viewModel::setReadingSearchQuery,
-                    placeholder = {
-                        Text("Search date, scripture, or theme…", style = MaterialTheme.typography.bodyMedium)
-                    },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(
-                                onClick = { viewModel.setReadingSearchQuery("") },
-                                modifier = Modifier.testTag("clear_reading_search")
-                            ) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Clear search")
-                            }
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .height(26.dp)
+                            .clickable(onClick = viewModel::toggleAllReadingsExpanded)
+                            .testTag("expand_all_readings_button")
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 9.dp)
+                        ) {
+                            Text(
+                                text = if (allExpanded) "Collapse All" else "Expand All",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedBorderColor = MaterialTheme.colorScheme.tertiary,
-                        unfocusedBorderColor = Color.Transparent
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("reading_search_input")
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = showNextSunday,
-                        onClick = { viewModel.toggleNextSundayCard() },
-                        label = { Text("Next Sunday") },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Today, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
-                            labelColor = MaterialTheme.colorScheme.onPrimary,
-                            iconColor = MaterialTheme.colorScheme.tertiary,
-                            selectedContainerColor = MaterialTheme.colorScheme.tertiary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onTertiary,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onTertiary
-                        ),
-                        border = null,
-                        modifier = Modifier.testTag("next_sunday_chip")
-                    )
-                    FilterChip(
-                        selected = specialOnly,
-                        onClick = { viewModel.toggleSpecialOnly() },
-                        label = { Text("Special Days") },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
-                            labelColor = MaterialTheme.colorScheme.onPrimary,
-                            iconColor = MaterialTheme.colorScheme.tertiary,
-                            selectedContainerColor = SpecialAmber,
-                            selectedLabelColor = Color.White,
-                            selectedLeadingIconColor = Color.White
-                        ),
-                        border = null,
-                        modifier = Modifier.testTag("special_days_chip")
-                    )
+                    }
                 }
-            }
-        }
-
-        // Month Chips
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            items(StaticChurchData.months) { (mCode, mLabel) ->
-                FilterChip(
-                    selected = selectedMonth == mCode,
-                    onClick = { viewModel.setSelectedMonth(mCode) },
-                    label = { Text(mLabel) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.secondary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onSecondary
-                    ),
-                    modifier = Modifier.testTag("month_chip_$mCode")
-                )
-            }
-        }
-
-        // Royong Filter Chips (P / B / T)
-        val primaryColor = MaterialTheme.colorScheme.primary
-        val royongs = remember(primaryColor) {
-            listOf(
-                Triple("all", "All (P+B+T)", primaryColor),
-                Triple("P.", "P — Pasijanji", RoyongPColor),
-                Triple("B.", "B — Buhanganji", RoyongBColor),
-                Triple("T.", "T — Tonananji", RoyongTColor)
-            )
-        }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            items(royongs) { (key, label, activeColor) ->
-                FilterChip(
-                    selected = selectedRoyong == key,
-                    onClick = { viewModel.setSelectedRoyong(key) },
-                    label = { Text(label) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = activeColor,
-                        selectedLabelColor = Color.White
-                    ),
-                    modifier = Modifier.testTag("royong_chip_$key")
-                )
-            }
-        }
-
-        // Status row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Total: ${readings.size} reading(s)",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            TextButton(
-                onClick = viewModel::toggleAllReadingsExpanded,
-                modifier = Modifier.testTag("expand_all_readings_button")
-            ) {
-                Text(if (allExpanded) "Collapse All" else "Expand All")
             }
         }
 
@@ -669,3 +828,85 @@ private fun formatReadingLiveText(entry: ReadingEntry): String {
         listOf(i.ref, i.pr, i.h).filter { it.isNotBlank() }.joinToString("\n")
     }
 }
+
+@Composable
+private fun CompactActionPill(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    selectedBg: Color,
+    selectedFg: Color,
+    unselectedBg: Color,
+    unselectedFg: Color,
+    unselectedIconTint: Color,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) selectedBg else unselectedBg,
+        modifier = Modifier
+            .height(30.dp)
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(horizontal = 10.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) selectedFg else unselectedIconTint,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected) selectedFg else unselectedFg,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactFilterChip(
+    label: String,
+    selected: Boolean,
+    selectedBg: Color,
+    selectedFg: Color,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) selectedBg else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            if (selected) selectedBg else MaterialTheme.colorScheme.outline
+        ),
+        modifier = Modifier
+            .height(28.dp)
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 10.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) selectedFg else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+        }
+    }
+}
+
