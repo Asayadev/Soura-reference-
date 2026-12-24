@@ -10,7 +10,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,7 +49,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -57,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.ui.theme.LiveEmerald
 import com.example.ui.theme.SplashBadgeBg
 import com.example.ui.theme.SplashDeepTeal
@@ -338,20 +343,19 @@ fun SplashOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = SplashBadgeBg.copy(alpha = 0.78f),
-                    border = BorderStroke(2.5.dp, SplashGold),
-                    modifier = Modifier.size(92.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "✝",
-                            style = MaterialTheme.typography.displaySmall,
-                            color = SplashGold
+                Image(
+                    painter = painterResource(id = R.drawable.splash_logo),
+                    contentDescription = "Soura Reference Logo",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(120.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .border(
+                            width = 1.5.dp,
+                            color = SplashGold.copy(alpha = 0.75f),
+                            shape = RoundedCornerShape(24.dp)
                         )
-                    }
-                }
+                )
                 Spacer(Modifier.height(18.dp))
                 Surface(
                     shape = CircleShape,
