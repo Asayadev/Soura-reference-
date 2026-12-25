@@ -1,5 +1,7 @@
 package com.example.data.model
 
+import androidx.compose.runtime.Immutable
+
 enum class ThemeMode(val label: String) {
     LIGHT("Light"),
     DARK("Dark"),
@@ -12,6 +14,7 @@ enum class SongSource(val value: String) {
     SHEETS("sheets")
 }
 
+@Immutable
 data class SongItem(
     val id: Int,
     val title: String,
@@ -21,13 +24,13 @@ data class SongItem(
     val isFavorite: Boolean = false,
     val source: String = SongSource.BUNDLED.value
 ) {
-    val firstLine: String
-        get() = lyrics.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+    val firstLine: String = lyrics.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
 
     val isNew: Boolean
         get() = source != SongSource.BUNDLED.value || id >= 100000
 }
 
+@Immutable
 data class ReadingItem(
     val type: String, // "P.", "B.", "T.", "-", "ORUB ULLI"
     val ref: String,
@@ -37,6 +40,7 @@ data class ReadingItem(
     val theme: String
 )
 
+@Immutable
 data class ReadingEntry(
     val id: Int,
     val page: String,
@@ -50,6 +54,7 @@ data class ReadingEntry(
         get() = no.equals("Special", ignoreCase = true) || occasion.isNotBlank()
 }
 
+@Immutable
 data class BibleBook(
     val index: Int,
     val name: String,
@@ -57,6 +62,7 @@ data class BibleBook(
     val chapters: List<Int>
 )
 
+@Immutable
 data class UserNote(
     val id: Long = 0L,
     val text: String,
@@ -69,21 +75,25 @@ data class OwnerProfile(
     val pallin: String = ""
 )
 
+@Immutable
 data class HolidayItem(
     val date: String,
     val occasion: String
 )
 
+@Immutable
 data class ScheduleRow(
     val time: String,
     val activity: String
 )
 
+@Immutable
 data class ScheduleGroup(
     val title: String,
     val rows: List<ScheduleRow>
 )
 
+@Immutable
 data class AuthSession(
     val uid: String = "",
     val displayName: String = "",
@@ -95,12 +105,14 @@ data class AuthSession(
     val isLoggedIn: Boolean get() = uid.isNotBlank() && displayName.isNotBlank()
 }
 
+@Immutable
 data class StageVerse(
     val id: String,
     val text: String,
     val updatedAt: Long? = null
 )
 
+@Immutable
 data class LiveMember(
     val uid: String,
     val name: String,
@@ -108,6 +120,7 @@ data class LiveMember(
     val joinedAt: Long = 0L
 )
 
+@Immutable
 data class LiveRoom(
     val code: String,
     val uid: String,
@@ -201,9 +214,11 @@ object StaticChurchData {
     )
 }
 
+private val SONG_LEADING_PREFIX_REGEX = Regex("^(?:[lI]?\\d+[.)\\-\\s]+|[•\\-*\\s]+)")
+
 fun extractSongFirstLetter(lyrics: String): String {
     val firstLine = lyrics.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
-    val cleaned = firstLine.replace(Regex("^(?:[lI]?\\d+[.)\\-\\s]+|[•\\-*\\s]+)"), "").trim()
+    val cleaned = firstLine.replace(SONG_LEADING_PREFIX_REGEX, "").trim()
     val letter = cleaned.firstOrNull { it in 'a'..'z' || it in 'A'..'Z' }
     return letter?.uppercaseChar()?.toString() ?: "#"
 }

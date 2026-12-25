@@ -43,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,27 +72,32 @@ import com.example.ui.theme.SplashNavy
 @Composable
 fun highlightedAnnotatedString(text: String, query: String): AnnotatedString {
     val q = query.trim()
-    if (q.isEmpty()) return AnnotatedString(text)
     val highlightBg = MaterialTheme.colorScheme.tertiaryContainer
     val highlightFg = MaterialTheme.colorScheme.onTertiaryContainer
-    return buildAnnotatedString {
-        append(text)
-        val lowerText = text.lowercase()
-        val lowerQuery = q.lowercase()
-        var start = 0
-        while (start < lowerText.length) {
-            val idx = lowerText.indexOf(lowerQuery, start)
-            if (idx < 0) break
-            addStyle(
-                SpanStyle(
-                    background = highlightBg,
-                    color = highlightFg,
-                    fontWeight = FontWeight.Bold
-                ),
-                idx,
-                idx + lowerQuery.length
-            )
-            start = idx + lowerQuery.length
+    return remember(text, q, highlightBg, highlightFg) {
+        if (q.isEmpty()) {
+            AnnotatedString(text)
+        } else {
+            val lowerText = text.lowercase()
+            val lowerQuery = q.lowercase()
+            var firstIdx = lowerText.indexOf(lowerQuery)
+            if (firstIdx < 0) {
+                AnnotatedString(text)
+            } else {
+                buildAnnotatedString {
+                    append(text)
+                    val style = SpanStyle(
+                        background = highlightBg,
+                        color = highlightFg,
+                        fontWeight = FontWeight.Bold
+                    )
+                    var start = firstIdx
+                    while (start >= 0) {
+                        addStyle(style, start, start + lowerQuery.length)
+                        start = lowerText.indexOf(lowerQuery, start + lowerQuery.length)
+                    }
+                }
+            }
         }
     }
 }

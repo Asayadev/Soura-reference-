@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -162,6 +163,7 @@ fun LiveRoomScreen(
     var createAreaMenu by remember { mutableStateOf(false) }
     var radiusMenu by remember { mutableStateOf(false) }
     var pendingGpsAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val listState = rememberLazyListState()
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -265,13 +267,14 @@ fun LiveRoomScreen(
         }
 
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize()
         ) {
             // 1) Auth Gate if not logged in
             if (session == null) {
-                item(key = "auth_gate") {
+                item(key = "auth_gate", contentType = "auth_gate") {
                     LiveAuthSection(
                         authPanel = authPanel,
                         hostAuthMode = hostAuthMode,
@@ -728,7 +731,7 @@ fun LiveRoomScreen(
                 }
 
                 if (stageVerses.isEmpty()) {
-                    item(key = "stage_empty") {
+                    item(key = "stage_empty", contentType = "empty_state") {
                         EmptyStateCard(
                             title = "Abhi koi verse push nahi hua hai",
                             subtitle = if (isHost) {
@@ -740,15 +743,19 @@ fun LiveRoomScreen(
                         )
                     }
                 } else {
-                    items(stageVerses, key = { it.id }) { verse ->
-                        val isLatest = verse.id == stageVerses.firstOrNull()?.id
+                    val latestVerseId = stageVerses.firstOrNull()?.id
+                    items(
+                        items = stageVerses,
+                        key = { it.id },
+                        contentType = { "stage_verse" }
+                    ) { verse ->
+                        val isLatest = verse.id == latestVerseId
                         StageVerseCard(
                             verse = verse,
                             isLatest = isLatest,
                             isHost = isHost,
                             fontSp = stageFontSp,
                             allSongs = allSongs,
-                            allReadings = allReadings,
                             onCopy = {
                                 copyToClipboard(context, "Live Verse", verse.text)
                                 mainViewModel.showMessage("Verse copied")
@@ -1417,7 +1424,6 @@ private fun StageVerseCard(
     isHost: Boolean,
     fontSp: Float,
     allSongs: List<SongItem>,
-    allReadings: List<ReadingEntry>,
     onCopy: () -> Unit,
     onShare: () -> Unit,
     onRemove: () -> Unit
@@ -1426,7 +1432,7 @@ private fun StageVerseCard(
     val matchedSong = remember(verse.text, allSongs) {
         val t = verse.text.trim().lowercase()
         allSongs.firstOrNull { it.title.lowercase() == t }
-            ?: Regex("^(?:song|sanenken)\\s+(\\d+)").find(t)?.let { m ->
+            ?: SONG_REF_REGEX.find(t)?.let { m ->
                 val num = m.groupValues[1]
                 allSongs.firstOrNull { it.title.lowercase().contains(num) }
             }
@@ -1448,7 +1454,6 @@ private fun StageVerseCard(
             if (isLatest) 2.dp else 1.dp,
             if (isLatest) LiveEmerald else MaterialTheme.colorScheme.outline
         ),
-        tonalElevation = if (isLatest) 2.dp else 0.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("stage_verse_${verse.id}")
@@ -1558,6 +1563,8 @@ private fun MemberRow(member: LiveMember) {
         }
     }
 }
+
+private val SONG_REF_REGEX = Regex("^(?:song|sanenken)\\s+(\\d+)")
 
 private fun formatRoomArea(area: String): String {
     val clean = area.trim()

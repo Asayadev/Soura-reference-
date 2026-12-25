@@ -15,14 +15,18 @@ import com.example.data.model.UserNote
 import com.example.data.remote.FirebaseLiveService
 import com.example.data.remote.GoogleSheetsSyncService
 import com.example.data.repository.SouraRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
+
+private val SONG_NUMBER_REGEX = Regex("\\d+")
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -111,7 +115,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 else -> song.category.equals(cat, ignoreCase = true)
             }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val filteredSongs: StateFlow<List<SongItem>> = combine(
         allSongs, categoryFilteredSongs, _songAlpha, _songSearchQuery
@@ -120,7 +126,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val numericQuery = q.toIntOrNull()
         if (numericQuery != null) {
             fullList.filter { s ->
-                val matchNum = Regex("\\d+").find(s.title)?.value?.toIntOrNull()
+                val matchNum = SONG_NUMBER_REGEX.find(s.title)?.value?.toIntOrNull()
                 matchNum == numericQuery || s.title.lowercase().contains(q)
             }
         } else {
@@ -132,7 +138,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 alphaOk && queryOk
             }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val filteredReadings: StateFlow<List<ReadingEntry>> = combine(
         allReadings, _selectedMonth, _selectedRoyong, _specialOnly, _readingSearchQuery
@@ -159,7 +167,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }.lowercase()
             haystack.contains(q)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val nextSundayReading: StateFlow<ReadingEntry?> = allReadings.combine(_isSeedReady) { list, _ ->
         if (list.isEmpty()) return@combine null

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -49,6 +50,7 @@ fun ScheduleScreen(
     modifier: Modifier = Modifier
 ) {
     var selectedSection by rememberSaveable { mutableStateOf("ALL") }
+    val listState = rememberLazyListState()
 
     Column(modifier = modifier.fillMaxSize()) {
         Surface(
@@ -96,12 +98,13 @@ fun ScheduleScreen(
         }
 
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
         ) {
             if (selectedSection == "ALL" || selectedSection == "HOLIDAYS") {
-                item(key = "holidays_header") {
+                item(key = "holidays_header", contentType = "section_header") {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -120,7 +123,11 @@ fun ScheduleScreen(
                     }
                 }
 
-                items(StaticChurchData.holidays2027, key = { it.date + it.occasion }) { holiday ->
+                items(
+                    items = StaticChurchData.holidays2027,
+                    key = { it.date + it.occasion },
+                    contentType = { "holiday_row" }
+                ) { holiday ->
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surface,
@@ -163,7 +170,7 @@ fun ScheduleScreen(
             }
 
             if (selectedSection == "ALL" || selectedSection == "TIME") {
-                item(key = "royong_time_header") {
+                item(key = "royong_time_header", contentType = "section_header") {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -183,7 +190,7 @@ fun ScheduleScreen(
                 }
 
                 StaticChurchData.schedule2027.forEachIndexed { idx, group ->
-                    item(key = "group_${group.title}") {
+                    item(key = "group_${group.title}", contentType = "schedule_group") {
                         val accent = when (idx) {
                             0 -> RoyongPColor
                             1 -> RoyongBColor

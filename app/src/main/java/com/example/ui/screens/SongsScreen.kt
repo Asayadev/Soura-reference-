@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -95,12 +96,24 @@ fun SongsScreen(
 
     var expandedIds by remember { mutableStateOf(setOf<Int>()) }
     var fullscreenSong by remember { mutableStateOf<SongItem?>(null) }
+    val listState = rememberLazyListState()
 
     val letterCounts = remember(categorySongs) {
         categorySongs.groupingBy { it.firstLetter }.eachCount()
     }
     val newCount = remember(allSongs) { allSongs.count { it.isNew } }
     val favCount = remember(allSongs) { allSongs.count { it.isFavorite } }
+    val cats = remember(allSongs.size, newCount, favCount) {
+        listOf(
+            "all" to "All (${allSongs.size})",
+            "new" to "New ($newCount)",
+            "Songs" to "Songs",
+            "Sanenken" to "Sanenken",
+            "Special" to "Special",
+            "fav" to "Favorites ($favCount)"
+        )
+    }
+    val letters = remember { listOf("all") + ('A'..'Z').map { it.toString() } }
 
     Column(modifier = modifier.fillMaxSize()) {
         // Compact Fixed Header + 38dp Search
@@ -276,15 +289,11 @@ fun SongsScreen(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            val cats = listOf(
-                "all" to "All (${allSongs.size})",
-                "new" to "New ($newCount)",
-                "Songs" to "Songs",
-                "Sanenken" to "Sanenken",
-                "Special" to "Special",
-                "fav" to "Favorites ($favCount)"
-            )
-            items(cats) { (key, label) ->
+            items(
+                items = cats,
+                key = { it.first },
+                contentType = { "song_cat_chip" }
+            ) { (key, label) ->
                 val selected = selectedCategory == key
                 Surface(
                     shape = RoundedCornerShape(8.dp),
@@ -325,7 +334,6 @@ fun SongsScreen(
         }
 
         // Compact A–Z First-Letter Filter Strip
-        val letters = remember { listOf("all") + ('A'..'Z').map { it.toString() } }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -334,7 +342,11 @@ fun SongsScreen(
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                 .testTag("song_alpha_bar")
         ) {
-            items(letters) { ch ->
+            items(
+                items = letters,
+                key = { it },
+                contentType = { "song_alpha_chip" }
+            ) { ch ->
                 val isSelected = selectedAlpha == ch
                 val count = if (ch == "all") categorySongs.size else (letterCounts[ch] ?: 0)
                 val enabled = ch == "all" || count > 0
@@ -410,11 +422,16 @@ fun SongsScreen(
         } else {
             val autoExpand = query.isNotBlank() && filteredSongs.size <= 6
             LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 100.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(filteredSongs, key = { it.id }) { song ->
+                items(
+                    items = filteredSongs,
+                    key = { it.id },
+                    contentType = { "song_card" }
+                ) { song ->
                     val isOpen = autoExpand || song.id in expandedIds
                     SongCard(
                         song = song,
@@ -479,7 +496,6 @@ fun SongCard(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        tonalElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("song_card_${song.id}")
@@ -606,6 +622,14 @@ fun SongCard(
     }
 }
 
+private val STANZA_SPLIT_REGEX = Regex("\\n\\s*\\n")
+private val STANZA_NUMBER_REGEX = Regex("^(\\d+\\.)\\s+(.*)$")
+
+private data class ParsedLyricLine(
+    val numberPrefix: String?,
+    val body: String
+)
+
 @Composable
 fun LyricsStanzas(
     lyrics: String,
@@ -614,9 +638,20 @@ fun LyricsStanzas(
     accentColor: Color
 ) {
     val stanzas = remember(lyrics) {
-        lyrics.split(Regex("\\n\\s*\\n")).map { s ->
-            s.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        }.filter { it.isNotEmpty() }
+        lyrics.split(STANZA_SPLIT_REGEX).mapNotNull { stanza ->
+            val lines = stanza.lines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .map { line ->
+                    val match = STANZA_NUMBER_REGEX.find(line)
+                    if (match != null) {
+                        ParsedLyricLine(match.groupValues[1], match.groupValues[2])
+                    } else {
+                        ParsedLyricLine(null, line)
+                    }
+                }
+            lines.takeIf { it.isNotEmpty() }
+        }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         stanzas.forEach { lines ->
@@ -631,11 +666,10 @@ fun LyricsStanzas(
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     lines.forEach { line ->
-                        val match = Regex("^(\\d+\\.)\\s+(.*)$").find(line)
-                        if (match != null) {
+                        if (line.numberPrefix != null) {
                             Row {
                                 Text(
-                                    text = match.groupValues[1] + " ",
+                                    text = line.numberPrefix + " ",
                                     fontFamily = LoraDisplay,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = fontSizeSp.sp,
@@ -643,7 +677,7 @@ fun LyricsStanzas(
                                     color = accentColor
                                 )
                                 Text(
-                                    text = highlightedAnnotatedString(match.groupValues[2], query),
+                                    text = highlightedAnnotatedString(line.body, query),
                                     fontFamily = LoraDisplay,
                                     fontSize = fontSizeSp.sp,
                                     lineHeight = (fontSizeSp * 1.52f).sp,
@@ -652,7 +686,7 @@ fun LyricsStanzas(
                             }
                         } else {
                             Text(
-                                text = highlightedAnnotatedString(line, query),
+                                text = highlightedAnnotatedString(line.body, query),
                                 fontFamily = LoraDisplay,
                                 fontSize = fontSizeSp.sp,
                                 lineHeight = (fontSizeSp * 1.52f).sp,

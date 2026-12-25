@@ -418,7 +418,11 @@ fun ReadingsScreen(
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.background)
                 ) {
-                    items(royongs) { (key, label, activeColor) ->
+                    items(
+                        items = royongs,
+                        key = { it.first },
+                        contentType = { "royong_chip" }
+                    ) { (key, label, activeColor) ->
                         CompactFilterChip(
                             label = label,
                             selected = selectedRoyong == key,
@@ -492,7 +496,7 @@ fun ReadingsScreen(
             // Next Sunday spotlight card
             if (showNextSunday && nextSunday != null) {
                 val entry = nextSunday!!
-                item(key = "next_sunday_banner") {
+                item(key = "next_sunday_banner", contentType = "spotlight_banner") {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.tertiaryContainer,
@@ -556,7 +560,7 @@ fun ReadingsScreen(
             }
 
             if (readings.isEmpty()) {
-                item {
+                item(key = "readings_empty", contentType = "empty_state") {
                     EmptyStateCard(
                         title = "Koi matching reading nahi mili",
                         subtitle = "Search ya month filter clear karke dobara dekhein.",
@@ -564,8 +568,14 @@ fun ReadingsScreen(
                     )
                 }
             } else {
-                items(readings, key = { it.id }) { entry ->
-                    val visibleItems = if (selectedRoyong == "all") entry.items else entry.items.filter { it.type == selectedRoyong }
+                items(
+                    items = readings,
+                    key = { it.id },
+                    contentType = { "reading_card" }
+                ) { entry ->
+                    val visibleItems = remember(entry.items, selectedRoyong) {
+                        if (selectedRoyong == "all") entry.items else entry.items.filter { it.type == selectedRoyong }
+                    }
                     val isOpen = entry.id in expandedIds
                     ReadingCard(
                         entry = entry,
@@ -648,7 +658,6 @@ private fun ReadingCard(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        tonalElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("reading_card_${entry.id}")
