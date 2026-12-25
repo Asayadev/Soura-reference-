@@ -103,13 +103,23 @@ fun ReadingsScreen(
     val allExpanded by viewModel.allReadingsExpanded.collectAsStateWithLifecycle()
     val showNextSunday by viewModel.showNextSundayCard.collectAsStateWithLifecycle()
     val nextSunday by viewModel.nextSundayReading.collectAsStateWithLifecycle()
+    val readingFontSp by viewModel.readingFontSp.collectAsStateWithLifecycle()
+    val isTextBold by viewModel.isTextBold.collectAsStateWithLifecycle()
 
     var expandedIds by remember { mutableStateOf(setOf<Int>()) }
     var fullscreenEntry by remember { mutableStateOf<ReadingEntry?>(null) }
     var jumpMenuOpen by remember { mutableStateOf(false) }
     var monthMenuOpen by remember { mutableStateOf(false) }
+    var pendingScrollToTop by remember { mutableStateOf(false) }
     val selectedMonthLabel = remember(selectedMonth) {
         StaticChurchData.months.firstOrNull { it.first == selectedMonth }?.second ?: "All 2027"
+    }
+
+    LaunchedEffect(showNextSunday, pendingScrollToTop, nextSunday) {
+        if (pendingScrollToTop && showNextSunday) {
+            listState.animateScrollToItem(0)
+            pendingScrollToTop = false
+        }
     }
 
     // Re-sync expandedIds when filters change so single cards & Expand/Collapse All ALWAYS respond properly
@@ -311,7 +321,13 @@ fun ReadingsScreen(
                                 unselectedBg = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
                                 unselectedFg = MaterialTheme.colorScheme.onPrimary,
                                 unselectedIconTint = MaterialTheme.colorScheme.tertiary,
-                                onClick = { viewModel.toggleNextSundayCard() },
+                                onClick = {
+                                    val willShow = !showNextSunday
+                                    if (willShow) {
+                                        pendingScrollToTop = true
+                                    }
+                                    viewModel.toggleNextSundayCard()
+                                },
                                 testTag = "next_sunday_chip"
                             )
                             CompactActionPill(
@@ -447,14 +463,40 @@ fun ReadingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Total: ${readings.size} reading(s)",
+                    text = "${readings.size} readings",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 6.dp)
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    CompactTextToolPill(
+                        label = "B",
+                        active = isTextBold,
+                        boldLabel = true,
+                        onClick = viewModel::toggleTextBold,
+                        testTag = "reading_bold_toggle"
+                    )
+                    CompactTextToolPill(
+                        label = "A-",
+                        active = false,
+                        boldLabel = false,
+                        onClick = { viewModel.adjustReadingFont(-1f) },
+                        testTag = "reading_font_decrease"
+                    )
+                    CompactTextToolPill(
+                        label = "A+",
+                        active = false,
+                        boldLabel = false,
+                        onClick = { viewModel.adjustReadingFont(1f) },
+                        testTag = "reading_font_increase"
+                    )
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -473,13 +515,14 @@ fun ReadingsScreen(
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 9.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp)
                         ) {
                             Text(
                                 text = if (areAllVisibleExpanded) "Collapse All" else "Expand All",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1
                             )
                         }
                     }
@@ -526,18 +569,23 @@ fun ReadingsScreen(
                                 Spacer(Modifier.height(6.dp))
                                 Text(
                                     text = "${if (it.type != "-") it.type + " " else ""}${it.ref}",
+                                    fontSize = readingFontSp.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                                 Text(
                                     text = it.pr,
                                     fontFamily = NotoSansOriya,
-                                    fontSize = 14.sp,
+                                    fontSize = readingFontSp.sp,
+                                    lineHeight = (readingFontSp * 1.48f).sp,
+                                    fontWeight = if (isTextBold) FontWeight.Bold else FontWeight.Normal,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                                 Text(
                                     text = it.h,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontSize = readingFontSp.sp,
+                                    lineHeight = (readingFontSp * 1.45f).sp,
+                                    fontWeight = if (isTextBold) FontWeight.Bold else FontWeight.Normal,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
                                 )
                             }
@@ -582,6 +630,8 @@ fun ReadingsScreen(
                         visibleItems = visibleItems,
                         query = query,
                         expanded = isOpen,
+                        fontSizeSp = readingFontSp,
+                        isBold = isTextBold,
                         isLiveHost = isLiveHost,
                         onToggleExpand = {
                             expandedIds = if (entry.id in expandedIds) expandedIds - entry.id else expandedIds + entry.id
@@ -611,7 +661,30 @@ fun ReadingsScreen(
         FullscreenTextDialog(
             title = "${entry.date} — ${entry.no}",
             subtitle = fullscreenSubtitle,
-            onDismiss = { fullscreenEntry = null }
+            onDismiss = { fullscreenEntry = null },
+            headerActions = {
+                FullscreenHeaderToolPill(
+                    label = "B",
+                    active = isTextBold,
+                    boldLabel = true,
+                    onClick = viewModel::toggleTextBold,
+                    testTag = "fullscreen_reading_bold_toggle"
+                )
+                FullscreenHeaderToolPill(
+                    label = "A-",
+                    active = false,
+                    boldLabel = false,
+                    onClick = { viewModel.adjustReadingFont(-1f) },
+                    testTag = "fullscreen_reading_font_decrease"
+                )
+                FullscreenHeaderToolPill(
+                    label = "A+",
+                    active = false,
+                    boldLabel = false,
+                    onClick = { viewModel.adjustReadingFont(1f) },
+                    testTag = "fullscreen_reading_font_increase"
+                )
+            }
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (visibleFullscreenItems.isEmpty()) {
@@ -622,7 +695,13 @@ fun ReadingsScreen(
                     )
                 } else {
                     visibleFullscreenItems.forEach { item ->
-                        ReadingSubBox(item = item, query = query, large = true)
+                        ReadingSubBox(
+                            item = item,
+                            query = query,
+                            large = true,
+                            fontSizeSp = readingFontSp,
+                            isBold = isTextBold
+                        )
                     }
                 }
             }
@@ -636,6 +715,8 @@ private fun ReadingCard(
     visibleItems: List<ReadingItem>,
     query: String,
     expanded: Boolean,
+    fontSizeSp: Float,
+    isBold: Boolean,
     isLiveHost: Boolean,
     onToggleExpand: () -> Unit,
     onShare: () -> Unit,
@@ -704,6 +785,7 @@ private fun ReadingCard(
                     Text(
                         text = highlightedAnnotatedString(previewRefs, query),
                         style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (isBold) FontWeight.Bold else FontWeight.Normal,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -725,7 +807,13 @@ private fun ReadingCard(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     visibleItems.forEach { item ->
-                        ReadingSubBox(item = item, query = query, large = false)
+                        ReadingSubBox(
+                            item = item,
+                            query = query,
+                            large = false,
+                            fontSizeSp = fontSizeSp,
+                            isBold = isBold
+                        )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     Row(
@@ -770,7 +858,9 @@ private fun ReadingCard(
 private fun ReadingSubBox(
     item: ReadingItem,
     query: String,
-    large: Boolean
+    large: Boolean,
+    fontSizeSp: Float,
+    isBold: Boolean
 ) {
     val badgeColor = when (item.type) {
         "P." -> RoyongPColor
@@ -778,6 +868,7 @@ private fun ReadingSubBox(
         "T." -> RoyongTColor
         else -> MaterialTheme.colorScheme.primary
     }
+    val effectiveSizeSp = if (large) (fontSizeSp + 2.5f).coerceAtMost(28f) else fontSizeSp
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -805,13 +896,14 @@ private fun ReadingSubBox(
                         text = highlightedAnnotatedString(item.ref, query),
                         fontFamily = LoraDisplay,
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (large) 19.sp else 15.5.sp,
+                        fontSize = (effectiveSizeSp + 1f).sp,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 Text(
                     text = highlightedAnnotatedString(item.rb, query),
                     style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isBold) FontWeight.Bold else FontWeight.Medium,
                     color = RoyongPColor
                 )
             }
@@ -826,23 +918,24 @@ private fun ReadingSubBox(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = highlightedAnnotatedString("H- ${item.h}", query),
-                fontWeight = FontWeight.SemiBold,
-                fontSize = if (large) 17.sp else 14.5.sp,
-                lineHeight = if (large) 25.sp else 21.sp,
+                fontWeight = if (isBold) FontWeight.Bold else FontWeight.SemiBold,
+                fontSize = effectiveSizeSp.sp,
+                lineHeight = (effectiveSizeSp * 1.48f).sp,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = highlightedAnnotatedString("ପ୍ର- ${item.pr}", query),
                 fontFamily = NotoSansOriya,
-                fontSize = if (large) 18.sp else 15.sp,
-                lineHeight = if (large) 26.sp else 22.sp,
+                fontWeight = if (isBold) FontWeight.Bold else FontWeight.Normal,
+                fontSize = (effectiveSizeSp + 0.5f).sp,
+                lineHeight = ((effectiveSizeSp + 0.5f) * 1.48f).sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f)
             )
             Text(
                 text = highlightedAnnotatedString("Theme- ${item.theme}", query),
                 fontStyle = FontStyle.Italic,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = if (large) 15.5.sp else 13.5.sp,
+                fontWeight = if (isBold) FontWeight.ExtraBold else FontWeight.SemiBold,
+                fontSize = (effectiveSizeSp - 1f).coerceAtLeast(12f).sp,
                 color = MaterialTheme.colorScheme.secondary
             )
         }
@@ -941,6 +1034,70 @@ private fun CompactFilterChip(
                 fontSize = 12.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = if (selected) selectedFg else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+internal fun CompactTextToolPill(
+    label: String,
+    active: Boolean,
+    boldLabel: Boolean,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier
+            .height(26.dp)
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 11.5.sp,
+                fontWeight = if (active || boldLabel) FontWeight.ExtraBold else FontWeight.SemiBold,
+                color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+internal fun FullscreenHeaderToolPill(
+    label: String,
+    active: Boolean,
+    boldLabel: Boolean,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = if (active) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f),
+        modifier = Modifier
+            .height(30.dp)
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 12.sp,
+                fontWeight = if (active || boldLabel) FontWeight.ExtraBold else FontWeight.SemiBold,
+                color = if (active) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onPrimary,
                 maxLines = 1
             )
         }

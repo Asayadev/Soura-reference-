@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -246,6 +247,7 @@ fun FullscreenTextDialog(
     title: String,
     subtitle: String? = null,
     onDismiss: () -> Unit,
+    headerActions: @Composable RowScope.() -> Unit = {},
     content: @Composable () -> Unit
 ) {
     Dialog(
@@ -288,7 +290,14 @@ fun FullscreenTextDialog(
                             )
                         }
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        headerActions()
+                    }
+                    Spacer(Modifier.width(6.dp))
                     Button(
                         onClick = onDismiss,
                         colors = ButtonDefaults.buttonColors(

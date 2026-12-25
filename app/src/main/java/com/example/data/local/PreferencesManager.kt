@@ -24,6 +24,8 @@ class PreferencesManager(private val context: Context) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val SONG_FONT_SP = floatPreferencesKey("song_font_sp")
+        val READING_FONT_SP = floatPreferencesKey("reading_font_sp")
+        val TEXT_BOLD_ENABLED = booleanPreferencesKey("text_bold_enabled")
         val STAGE_FONT_SP = floatPreferencesKey("stage_font_sp")
         val STAGE_ALERT_ENABLED = booleanPreferencesKey("stage_alert_enabled")
         val OWNER_AHIMAN = stringPreferencesKey("owner_ahiman")
@@ -51,6 +53,8 @@ class PreferencesManager(private val context: Context) {
     }
 
     val songFontSp: Flow<Float> = context.dataStore.data.map { p -> p[Keys.SONG_FONT_SP] ?: 16f }
+    val readingFontSp: Flow<Float> = context.dataStore.data.map { p -> p[Keys.READING_FONT_SP] ?: 14.5f }
+    val isTextBold: Flow<Boolean> = context.dataStore.data.map { p -> p[Keys.TEXT_BOLD_ENABLED] ?: false }
     val stageFontSp: Flow<Float> = context.dataStore.data.map { p -> p[Keys.STAGE_FONT_SP] ?: 17f }
     val stageAlertEnabled: Flow<Boolean> = context.dataStore.data.map { p -> p[Keys.STAGE_ALERT_ENABLED] ?: true }
     val hasRegistered: Flow<Boolean> = context.dataStore.data.map { p -> p[Keys.HAS_REGISTERED] ?: false }
@@ -104,6 +108,14 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setSongFontSp(sp: Float) {
         context.dataStore.edit { it[Keys.SONG_FONT_SP] = sp.coerceIn(13f, 26f) }
+    }
+
+    suspend fun setReadingFontSp(sp: Float) {
+        context.dataStore.edit { it[Keys.READING_FONT_SP] = sp.coerceIn(12f, 24f) }
+    }
+
+    suspend fun setTextBoldEnabled(bold: Boolean) {
+        context.dataStore.edit { it[Keys.TEXT_BOLD_ENABLED] = bold }
     }
 
     suspend fun setStageFontSp(sp: Float) {

@@ -44,6 +44,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val songFontSp: StateFlow<Float> = repository.prefs.songFontSp
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 16f)
 
+    val readingFontSp: StateFlow<Float> = repository.prefs.readingFontSp
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 14.5f)
+
+    val isTextBold: StateFlow<Boolean> = repository.prefs.isTextBold
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
     val ownerProfile: StateFlow<OwnerProfile> = repository.prefs.ownerProfile
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OwnerProfile())
 
@@ -206,6 +212,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun adjustSongFont(deltaSp: Float) {
         viewModelScope.launch { repository.prefs.setSongFontSp(songFontSp.value + deltaSp) }
+    }
+
+    fun adjustReadingFont(deltaSp: Float) {
+        viewModelScope.launch { repository.prefs.setReadingFontSp(readingFontSp.value + deltaSp) }
+    }
+
+    fun toggleTextBold() {
+        viewModelScope.launch { repository.prefs.setTextBoldEnabled(!isTextBold.value) }
     }
 
     fun setSongSearchQuery(q: String) {

@@ -92,6 +92,7 @@ fun SongsScreen(
     val selectedCategory by viewModel.songCategory.collectAsStateWithLifecycle()
     val selectedAlpha by viewModel.songAlpha.collectAsStateWithLifecycle()
     val fontSizeSp by viewModel.songFontSp.collectAsStateWithLifecycle()
+    val isTextBold by viewModel.isTextBold.collectAsStateWithLifecycle()
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
 
     var expandedIds by remember { mutableStateOf(setOf<Int>()) }
@@ -170,6 +171,23 @@ fun SongsScreen(
                                     contentDescription = "Sync songs from Firebase",
                                     tint = MaterialTheme.colorScheme.tertiary,
                                     modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isTextBold) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clickable(onClick = viewModel::toggleTextBold)
+                                .testTag("song_bold_toggle")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "B",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isTextBold) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onPrimary
                                 )
                             }
                         }
@@ -438,6 +456,7 @@ fun SongsScreen(
                         query = query,
                         expanded = isOpen,
                         fontSizeSp = fontSizeSp,
+                        isBold = isTextBold,
                         isLiveHost = isLiveHost,
                         onToggleExpand = {
                             expandedIds = if (song.id in expandedIds) expandedIds - song.id else expandedIds + song.id
@@ -465,12 +484,36 @@ fun SongsScreen(
         FullscreenTextDialog(
             title = song.title,
             subtitle = song.category,
-            onDismiss = { fullscreenSong = null }
+            onDismiss = { fullscreenSong = null },
+            headerActions = {
+                FullscreenHeaderToolPill(
+                    label = "B",
+                    active = isTextBold,
+                    boldLabel = true,
+                    onClick = viewModel::toggleTextBold,
+                    testTag = "fullscreen_song_bold_toggle"
+                )
+                FullscreenHeaderToolPill(
+                    label = "A-",
+                    active = false,
+                    boldLabel = false,
+                    onClick = { viewModel.adjustSongFont(-1.5f) },
+                    testTag = "fullscreen_song_font_decrease"
+                )
+                FullscreenHeaderToolPill(
+                    label = "A+",
+                    active = false,
+                    boldLabel = false,
+                    onClick = { viewModel.adjustSongFont(1.5f) },
+                    testTag = "fullscreen_song_font_increase"
+                )
+            }
         ) {
             LyricsStanzas(
                 lyrics = song.lyrics,
                 query = query,
                 fontSizeSp = (fontSizeSp + 3f).coerceAtMost(28f),
+                isBold = isTextBold,
                 accentColor = songAccentColor(song.category)
             )
         }
@@ -483,6 +526,7 @@ fun SongCard(
     query: String,
     expanded: Boolean,
     fontSizeSp: Float,
+    isBold: Boolean = false,
     isLiveHost: Boolean,
     onToggleExpand: () -> Unit,
     onToggleFav: () -> Unit,
@@ -542,6 +586,7 @@ fun SongCard(
                     Text(
                         text = highlightedAnnotatedString(song.firstLine, query),
                         style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (isBold) FontWeight.Bold else FontWeight.Normal,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -573,6 +618,7 @@ fun SongCard(
                         lyrics = song.lyrics,
                         query = query,
                         fontSizeSp = fontSizeSp,
+                        isBold = isBold,
                         accentColor = accent
                     )
                     Spacer(Modifier.height(10.dp))
@@ -635,7 +681,8 @@ fun LyricsStanzas(
     lyrics: String,
     query: String,
     fontSizeSp: Float,
-    accentColor: Color
+    accentColor: Color,
+    isBold: Boolean = false
 ) {
     val stanzas = remember(lyrics) {
         lyrics.split(STANZA_SPLIT_REGEX).mapNotNull { stanza ->
@@ -679,6 +726,7 @@ fun LyricsStanzas(
                                 Text(
                                     text = highlightedAnnotatedString(line.body, query),
                                     fontFamily = LoraDisplay,
+                                    fontWeight = if (isBold) FontWeight.Bold else FontWeight.Normal,
                                     fontSize = fontSizeSp.sp,
                                     lineHeight = (fontSizeSp * 1.52f).sp,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -688,6 +736,7 @@ fun LyricsStanzas(
                             Text(
                                 text = highlightedAnnotatedString(line.body, query),
                                 fontFamily = LoraDisplay,
+                                fontWeight = if (isBold) FontWeight.Bold else FontWeight.Normal,
                                 fontSize = fontSizeSp.sp,
                                 lineHeight = (fontSizeSp * 1.52f).sp,
                                 color = MaterialTheme.colorScheme.onSurface
